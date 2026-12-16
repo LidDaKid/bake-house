@@ -90,11 +90,11 @@ button{font-family:inherit;cursor:pointer;border:none}
 /* screens */
 .screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
   background:radial-gradient(ellipse at center,rgba(20,10,14,.35),rgba(20,10,14,.75))}
-.title-card{text-align:center;max-width:960px;padding:20px}
-.title-card h1{font-size:64px;margin:0 0 14px;color:#fff;letter-spacing:1px;
+.title-card{text-align:center;max-width:1100px;width:100%;padding:16px}
+.title-card h1{font-size:54px;margin:0 0 10px;color:#fff;letter-spacing:1px;
   text-shadow:0 4px 0 var(--pink),0 8px 22px rgba(0,0,0,.5)}
-#recipeGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
-.rcard{background:var(--paper);border:2px solid var(--line);border-radius:16px;padding:14px;text-align:left;
+#recipeGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.rcard{background:var(--paper);border:2px solid var(--line);border-radius:14px;padding:9px 12px;text-align:left;
   font-size:16px;font-weight:600;color:var(--ink);box-shadow:0 4px 0 var(--line)}
 .rcard:hover{transform:translateY(-2px);border-color:var(--pink2)}
 .rcard .meta{display:flex;justify-content:space-between;font-weight:400;font-size:13px;color:#8a7078;margin-top:6px}
@@ -134,4 +134,4 @@ button{font-family:inherit;cursor:pointer;border:none}
 }
 
 #recipeCats{margin:0 0 12px}
-#recipeGrid{max-height:calc(100vh - 230px);overflow:auto;padding:4px}
+#recipeGrid{max-height:calc(100vh - 210px);overflow:auto;padding:4px}
