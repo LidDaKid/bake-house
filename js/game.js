@@ -822,13 +822,18 @@
     const {L} = sheetDims(), r = L / 200, y = S.thick / 1000 + 0.0015;
     S.tech.rollThick = S.thick;
     const add = m => { m.castShadow = true; R.dough.add(m); (Z.meshes = Z.meshes || []).push(m); };
-    if (k === 'sauce') { Z.sauce = true; const m = new THREE.Mesh(new THREE.CircleGeometry(r * 0.86, 48), new THREE.MeshStandardMaterial({color: '#b0281a', roughness: .35})); m.rotation.x = -Math.PI / 2; m.position.y = y; add(m); SFX.dump(true); }
-    else if (k === 'cheese') { Z.cheese = true; const mat = new THREE.MeshStandardMaterial({color: '#f6ead0', roughness: .5, map: TX.spots(['#fbf3dc', '#efe0b8'], 300, 10, 8, true)}); Z.cheeseMat = mat;
-      const m = new THREE.Mesh(new THREE.CircleGeometry(r * 0.82, 48), mat); m.rotation.x = -Math.PI / 2; m.position.y = y + 0.0012; add(m); SFX.sprinkle(); }
+    if (k === 'sauce') { Z.sauce = true; const sg = new THREE.CircleGeometry(r * 0.86, 64), sp = sg.attributes.position; for (let i = 1; i < sp.count; i++) { const x = sp.getX(i), z = sp.getY(i), a = Math.atan2(z, x), w = 1 + (TX.fbm(Math.cos(a) * 3 + 5, Math.sin(a) * 3, 3) - .5) * 0.12; sp.setXY(i, x * w, z * w); }
+      const m = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({color: '#a8261a', roughness: .3, bumpMap: TX.lumps(.12), bumpScale: 0.0012})); m.rotation.x = -Math.PI / 2; m.position.y = y; add(m); SFX.dump(true); }
+    else if (k === 'cheese') { Z.cheese = true; const mat = new THREE.MeshStandardMaterial({color: '#f6ead0', roughness: .38, map: TX.spots(['#fbf3dc', '#f3e2b0', '#ecd08a', '#fff8e6'], 420, 14, 9, true), bumpMap: TX.lumps(.07), bumpScale: 0.0022}); Z.cheeseMat = mat;
+      const cg = new THREE.CircleGeometry(r * 0.82, 64), cp = cg.attributes.position; for (let i = 1; i < cp.count; i++) { const x = cp.getX(i), z = cp.getY(i), a = Math.atan2(z, x), w = 1 + (TX.fbm(Math.cos(a) * 4 + 1, Math.sin(a) * 4 + 7, 3) - .5) * 0.16; cp.setXY(i, x * w, z * w); }
+      const m = new THREE.Mesh(cg, mat); m.rotation.x = -Math.PI / 2; m.position.y = y + 0.0012; add(m); SFX.sprinkle(); }
     else { Z.tops[k] = true; const spec = {pepperoni: ['#a8281e', 12, 'disc'], peppers: ['#2e8b3a', 18, 'bit'], mushrooms: ['#d8c8b0', 14, 'bit'], olives: ['#1c1418', 16, 'ring']}[k];
-      const geo = spec[2] === 'disc' ? new THREE.CylinderGeometry(0.014, 0.014, 0.002, 18) : spec[2] === 'ring' ? new THREE.TorusGeometry(0.005, 0.0022, 6, 12).rotateX(Math.PI / 2) : new THREE.BoxGeometry(0.012, 0.003, 0.006);
-      const im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({color: spec[0], roughness: .45}), spec[1]); const m4 = new THREE.Matrix4();
-      for (let i = 0; i < spec[1]; i++) { const a = Math.random() * 6.28, rr = Math.sqrt(Math.random()) * r * 0.72; m4.makeRotationY(Math.random() * 6).setPosition(Math.cos(a) * rr, y + 0.003, Math.sin(a) * rr); im.setMatrixAt(i, m4); }
+      const L2 = pts => new THREE.LatheGeometry(pts.map(([a, b]) => new THREE.Vector2(a, b)), 20);
+      const geo = spec[2] === 'disc' ? L2([[0, 0.0016], [0.008, 0.0022], [0.0128, 0.0036], [0.0142, 0.0042], [0.0146, 0.0028], [0.0128, 0.0012], [0, 0]]) : spec[2] === 'ring' ? new THREE.TorusGeometry(0.005, 0.0022, 6, 12).rotateX(Math.PI / 2) : k === 'peppers' ? new THREE.TorusGeometry(0.009, 0.0016, 4, 10, Math.PI * 0.75).rotateX(Math.PI / 2).scale(1, 0.45, 1) : L2([[0, 0], [0.007, 0], [0.008, 0.0015], [0.0075, 0.003], [0.002, 0.003], [0.0025, 0.006], [0, 0.0062]]).scale(1, 1, 0.35).rotateX(Math.PI / 2);
+      const tmat = k === 'pepperoni' ? new THREE.MeshStandardMaterial({color: '#9e2418', roughness: .28, bumpMap: TX.lumps(.3), bumpScale: 0.0008}) : new THREE.MeshStandardMaterial({color: spec[0], roughness: .45});
+      const im = new THREE.InstancedMesh(geo, tmat, spec[1]); const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+      for (let i = 0; i < spec[1]; i++) { const a = Math.random() * 6.28, rr = Math.sqrt(Math.random()) * r * 0.72, s = 0.85 + Math.random() * 0.3; e.set((Math.random() - .5) * 0.15, Math.random() * 6, (Math.random() - .5) * 0.15); q.setFromEuler(e);
+        m4.compose(new THREE.Vector3(Math.cos(a) * rr, y + 0.0025, Math.sin(a) * rr), q, new THREE.Vector3(s, k === 'peppers' ? 1 : s, s)); im.setMatrixAt(i, m4); }
       add(im); SFX.plop(); }
     renderActions();
   }
@@ -837,7 +842,9 @@
     S.tech.rollThick = S.thick; S.pan = R.pans.pizza; S.pan.visible = true; S.pan.position.set(0.85, TOP, -1.2);
     const it = SIM.makePanFill({userData: {shape: 'round', size: r + 0.003, h: 0.02}}, S.thick / 10, dough); S.pan.userData.fill.add(it.mesh);
     it.depth = S.thick / 10; it.h = S.thick / 1000;
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(r - 0.004, 0.009, 10, 48).rotateX(Math.PI / 2), it.mesh.material); rim.position.y = it.h + 0.002; rim.castShadow = true; S.pan.userData.fill.add(rim);
+    const rg = new THREE.TorusGeometry(r - 0.004, 0.0095, 12, 72).rotateX(Math.PI / 2), rp = rg.attributes.position, rv = new THREE.Vector3(), rc = new THREE.Vector3();
+    for (let i = 0; i < rp.count; i++) { rv.fromBufferAttribute(rp, i); const a = Math.atan2(rv.z, rv.x); rc.set(Math.cos(a) * (r - 0.004), 0, Math.sin(a) * (r - 0.004)); const puff = 1 + (TX.fbm(Math.cos(a) * 4 + 3, Math.sin(a) * 4, 3) - .5) * 0.7; rv.sub(rc).multiplyScalar(puff); rv.y = Math.max(rv.y, -0.006); rv.add(rc); rp.setXYZ(i, rv.x, rv.y, rv.z); }
+    rg.computeVertexNormals(); const rim = new THREE.Mesh(rg, it.mesh.material); rim.position.y = it.h + 0.002; rim.castShadow = true; S.pan.userData.fill.add(rim);
     (Z.meshes || []).forEach(m => { R.dough.remove(m); m.position.y += it.h * 0.4; S.pan.userData.fill.add(m); });
     R.dough.visible = false; S.items = [it];
     prepItem(it); it.kf = 6 / Math.max(2, S.thick); it.riseMax = 0.6; it.domeMax = 0;
@@ -1924,7 +1931,16 @@
       const mug = st.serve === 'mug', v = add(new THREE.Mesh(mug ? lat([[0, 0], [0.04, 0], [0.042, 0.09], [0.046, 0.092], [0.038, 0.088], [0.036, 0.006], [0, 0.006]]) : lat([[0, 0], [0.04, 0], [0.075, 0.05], [0.078, 0.055], [0.072, 0.052], [0.037, 0.006], [0, 0.006]]),
         new THREE.MeshStandardMaterial({color: mug ? '#7a1f2e' : '#f3ebe4', roughness: .2, side: THREE.DoubleSide}))); v.position.copy(base);
       if (mug) { const hd = add(new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.006, 8, 16, Math.PI), v.material)); hd.position.set(base.x + 0.042, base.y + 0.05, base.z); hd.rotation.z = -Math.PI / 2; }
-      const s2 = add(new THREE.Mesh(new THREE.CircleGeometry(mug ? 0.036 : 0.068, 40), foodMat)); s2.rotation.x = -Math.PI / 2; s2.position.set(base.x, base.y + (mug ? 0.08 : 0.045), base.z);
+      if (!mug) { const ft = add(new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.003, 6, 32).rotateX(Math.PI / 2), v.material)); ft.position.set(base.x, base.y + 0.002, base.z); }
+      const soupC = TX.cv(256, 256), sg2 = soupC.getContext('2d'), cs = '#' + col.getHexString(); sg2.fillStyle = cs; sg2.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 260; i++) { const c2 = col.clone().offsetHSL(0, 0, (Math.random() - .5) * 0.08); sg2.fillStyle = '#' + c2.getHexString(); sg2.globalAlpha = 0.35; sg2.beginPath(); sg2.arc(Math.random() * 256, Math.random() * 256, 3 + Math.random() * 14, 0, 6.3); sg2.fill(); }
+      sg2.globalAlpha = 0.25; sg2.fillStyle = '#ffe9a0'; for (let i = 0; i < 40; i++) { sg2.beginPath(); sg2.arc(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 3, 0, 6.3); sg2.fill(); }
+      const soupMat = new THREE.MeshStandardMaterial({color: 0xffffff, map: new THREE.CanvasTexture(soupC), roughness: st.style === 'candy' || st.style === 'melt' ? .25 : .22, bumpMap: TX.lumps(.15), bumpScale: .0012});
+      soupMat.map.encoding = THREE.sRGBEncoding;
+      const s2 = add(new THREE.Mesh(new THREE.CircleGeometry(mug ? 0.036 : 0.068, 40), soupMat)); s2.rotation.x = -Math.PI / 2; s2.position.set(base.x, base.y + (mug ? 0.08 : 0.045), base.z);
+      if (!mug && (S.grams.heavy_cream || S.grams.sour_cream || S.grams.milk) && !st.toast) { const pts = []; for (let k = 0; k <= 80; k++) { const t = k / 80, a = t * Math.PI * 5, rr = 0.004 + t * 0.042; pts.push(new THREE.Vector3(Math.cos(a) * rr, 0, Math.sin(a) * rr)); }
+        const sw = add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, 0.0022, 4, false), new THREE.MeshStandardMaterial({color: col.clone().lerp(new THREE.Color('#fbf6ec'), 0.75), roughness: .3})));
+        sw.scale.y = 0.25; sw.position.set(base.x, base.y + 0.0455, base.z); }
       bits(base.y + (mug ? 0.081 : 0.046), mug ? 0.028 : 0.055);
       if (mug && S.grams.marshmallows) for (let i = 0; i < 7; i++) { const m = add(new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.01, 0.012), new THREE.MeshStandardMaterial({color: '#fdfbf6', roughness: .7}))); m.position.set(base.x + Math.cos(i) * 0.018, base.y + 0.084, base.z + Math.sin(i * 1.3) * 0.016); m.rotation.y = i; }
       if (st.toast) { const tst = add(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.012, 24), new THREE.MeshStandardMaterial({color: '#d8a050', roughness: .5, map: TX.spots(['#f6e2a8', '#c8822a'], 200, 8, 6, true)}))); tst.position.set(base.x, base.y + 0.052, base.z); }
@@ -2040,6 +2056,26 @@
     const pool = new THREE.Mesh(new THREE.CircleGeometry(0.075, 32), new THREE.MeshStandardMaterial({color: sauceColor(), roughness: .3}));
     pool.rotation.x = -Math.PI / 2; pool.position.y = 0.0095; R.plateItems.add(pool); R.mealExtras.push(pool);
     if (R.pastaIM) { R.skillet.remove(R.pastaIM); R.plateItems.add(R.pastaIM); arrangePasta('plate'); }
+    { const sc = sauceColor(), long = R.pastaType === 'fettuccine' || R.pastaType === 'spaghetti';
+      const pc = (R.pastaIM ? R.pastaIM.material.color.clone() : new THREE.Color('#ead39a')).lerp(new THREE.Color('#e6be6a'), 0.4).lerp(sc, 0.18);
+      const pm = new THREE.MeshStandardMaterial({color: pc, roughness: .32});
+      const mound = new THREE.Mesh(new THREE.LatheGeometry([[0, 0.034], [0.02, 0.032], [0.04, 0.024], [0.055, 0.012], [0.062, 0.004], [0, 0.004]].map(([r, y]) => new THREE.Vector2(r, y)), 32), new THREE.MeshStandardMaterial({color: long ? pc.clone().lerp(sc, 0.5) : sc, roughness: .3}));
+      mound.position.y = 0.008; R.plateItems.add(mound); R.mealExtras.push(mound);
+      if (long && R.pastaIM) {
+        R.pastaIM.visible = false;
+        const thick = R.pastaType === 'fettuccine' ? 0.0028 : 0.0017, strands = R.pastaType === 'fettuccine' ? 26 : 40;
+        for (let s = 0; s < strands; s++) {
+          const pts = [], a0 = Math.random() * 6.28, turns = 1.6 + Math.random() * 1.4, tilt = (Math.random() - .5) * 0.5, lay = s / strands;
+          for (let k = 0; k <= 60; k++) { const t = k / 60, a = a0 + t * turns * Math.PI * 2, rr = 0.058 * (1 - lay * 0.72) * (1 - t * 0.22) + Math.sin(t * 17 + s) * 0.003;
+            const y = 0.014 + lay * 0.04 + Math.sin(a + tilt * 3) * 0.007 * (1 - lay) + (0.058 - rr) * 0.2; pts.push(new THREE.Vector3(Math.cos(a) * rr, y, Math.sin(a) * rr)); }
+          const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 90, thick, R.pastaType === 'fettuccine' ? 3 : 4, false), pm);
+          if (R.pastaType === 'fettuccine') tube.scale.y = 0.55;
+          tube.castShadow = true; R.plateItems.add(tube); R.mealExtras.push(tube);
+        }
+      }
+      if (S.grams.pepper) { const n = 22, im = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.0009, 0), new THREE.MeshStandardMaterial({color: 0x1a1410, roughness: .9}), n), m4 = new THREE.Matrix4();
+        for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * 0.06; m4.makeTranslation(Math.cos(a) * r * 0.8, 0.022 + (0.06 - r) * 0.75, Math.sin(a) * r * 0.8); im.setMatrixAt(i, m4); }
+        R.plateItems.add(im); R.mealExtras.push(im); } }
     const G2 = S.grams;
     if (G2.parmesan || G2.basil) {
       const n = 40, im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.004, 0.0015, 0.003), new THREE.MeshStandardMaterial({roughness: .6}), n);

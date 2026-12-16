@@ -152,6 +152,24 @@ const K = (() => {
     const cab = std(0xffffff, .55, 0, {map: TX.paint([70, 16, 26])});
     const handle = std(0x1c1418, .35, .6);
     const top = std(0xffffff, .18, 0, {map: TX.marble()});
+    const cabIn = std(0xe2e2e2, .6, 0, {map: TX.paint([70, 16, 26])});
+    const shaker = (w, h, x, y, z, parent) => {
+      const g = group(x, y, z, parent), fw = Math.min(0.055, w * 0.16, h * 0.2);
+      box(w - 0.004, h - 0.004, 0.012, cabIn, 0, 0, -0.004, g);
+      box(w, fw, 0.022, cab, 0, h / 2 - fw / 2, 0, g); box(w, fw, 0.022, cab, 0, -h / 2 + fw / 2, 0, g);
+      box(fw, h - 2 * fw, 0.022, cab, -w / 2 + fw / 2, 0, 0, g); box(fw, h - 2 * fw, 0.022, cab, w / 2 - fw / 2, 0, 0, g);
+      // little bevel strip inside the frame
+      const bv = std(0xd0d0d0, .6, 0, {map: TX.paint([60, 12, 20])}), iw = w - 2 * fw, ih = h - 2 * fw;
+      box(iw, 0.006, 0.014, bv, 0, ih / 2 - 0.003, 0.001, g); box(iw, 0.006, 0.014, bv, 0, -ih / 2 + 0.003, 0.001, g);
+      box(0.006, ih, 0.014, bv, -iw / 2 + 0.003, 0, 0.001, g); box(0.006, ih, 0.014, bv, iw / 2 - 0.003, 0, 0.001, g);
+      return g;
+    };
+    const pull = (len, vertical, x, y, z, parent) => {
+      const g = group(x, y, z, parent), bar = cyl(0.0055, 0.0055, len, handle, 0, 0, 0.024, g, 12);
+      if (!vertical) bar.rotation.z = Math.PI / 2;
+      [-1, 1].forEach(s => { const p = cyl(0.0042, 0.005, 0.026, handle, vertical ? 0 : s * len * 0.38, vertical ? s * len * 0.38 : 0, 0.012, g, 10); p.rotation.x = Math.PI / 2; });
+      return g;
+    };
     const baseCab = (x0, x1) => {
       const w = x1 - x0, cx = (x0 + x1) / 2;
       box(w, 0.1, 0.58, std(0x1c1418, .8), cx, 0.05, (BACK + FRONT) / 2 - 0.02);
@@ -159,14 +177,15 @@ const K = (() => {
       const n = Math.max(1, Math.round(w / 0.5)), dw = w / n;
       for (let i = 0; i < n; i++) {
         const dx = x0 + dw * (i + .5);
-        box(dw - 0.012, 0.16, 0.02, cab, dx, TOP - 0.13, FRONT + 0.005);
-        box(dw - 0.012, 0.58, 0.02, cab, dx, 0.42, FRONT + 0.005);
-        box(0.12, 0.012, 0.025, handle, dx, TOP - 0.13, FRONT + 0.025);
-        box(0.012, 0.12, 0.025, handle, dx + (i % 2 ? -1 : 1) * (dw / 2 - 0.05), 0.6, FRONT + 0.025);
+        shaker(dw - 0.012, 0.16, dx, TOP - 0.13, FRONT + 0.006);
+        shaker(dw - 0.012, 0.58, dx, 0.42, FRONT + 0.006);
+        pull(0.13, false, dx, TOP - 0.13, FRONT + 0.017);
+        pull(0.13, true, dx + (i % 2 ? -1 : 1) * (dw / 2 - 0.05), 0.6, FRONT + 0.017);
       }
       const t = box(w + 0.02, 0.04, 0.66, top, cx, TOP - 0.02, (BACK + FRONT) / 2 + 0.01);
       t.material = top.clone(); t.material.map = t.material.map.clone(); t.material.map.needsUpdate = true;
       t.material.map.repeat.set(w / 2, 0.7);
+      const edge = cyl(0.02, 0.02, w + 0.02, std(0xf1eeea, .2), cx, TOP - 0.02, (BACK + FRONT) / 2 + 0.34, null, 20); edge.rotation.z = Math.PI / 2;
     };
     baseCab(-3.2, 1.4); baseCab(2.16, 3.2);
     // upper cabinets
@@ -174,8 +193,8 @@ const K = (() => {
       box(w, 0.78, 0.34, cab, cx, 1.95, BACK + 0.17);
       const n = Math.max(1, Math.round(w / 0.5)), dw = w / n;
       for (let i = 0; i < n; i++) { const dx = x0 + dw * (i + .5);
-        box(dw - 0.012, 0.76, 0.02, cab, dx, 1.95, BACK + 0.345);
-        box(0.012, 0.12, 0.025, handle, dx + (i % 2 ? -1 : 1) * (dw / 2 - 0.05), 1.66, BACK + 0.36); }
+        shaker(dw - 0.012, 0.76, dx, 1.95, BACK + 0.346);
+        pull(0.13, true, dx + (i % 2 ? -1 : 1) * (dw / 2 - 0.05), 1.66, BACK + 0.357); }
     };
     // left upper cabinet opens up into the big pantry
     { const x0 = -3.2, x1 = -1.0, w = x1 - x0, cx = (x0 + x1) / 2, inner = std(0xe8d9c4, .85);
@@ -185,7 +204,7 @@ const K = (() => {
       [1.82, 2.08].forEach(y => box(w - 0.04, 0.015, 0.3, inner, cx, y, BACK + 0.16));
       R.cabShelves = [1.57, 1.828, 2.088]; R.cabDoors = [];
       const n = 4, dw = w / n;
-      for (let i = 0; i < n; i++) { const g = group(x0 + dw * i, 1.95, BACK + 0.345); box(dw - 0.012, 0.76, 0.02, cab, dw / 2, 0, 0, g); box(0.012, 0.12, 0.025, handle, dw - 0.05, -0.29, 0.02, g); R.cabDoors.push(g); }
+      for (let i = 0; i < n; i++) { const g = group(x0 + dw * i, 1.95, BACK + 0.345); shaker(dw - 0.012, 0.76, dw / 2, 0, 0, g); pull(0.13, true, dw - 0.05, -0.29, 0.011, g); R.cabDoors.push(g); }
       const cl = new THREE.PointLight(0xfff2e0, 0, 1.6, 2); cl.position.set(cx, 2.2, BACK + 0.25); scene.add(cl); R.cabLight = cl; }
     up(2.25, 3.2);
     // fridge
@@ -424,8 +443,13 @@ const K = (() => {
     // blueberry carton
     { const [x, z] = place.blueberries; const g = group(x, TOP, z);
       box(0.1, 0.045, 0.075, new THREE.MeshPhysicalMaterial({color: 0xffffff, roughness: .1, transparent: true, opacity: .35}), 0, 0.0225, 0, g);
-      const bm = std(0x2e3170, .35);
-      for (let i = 0; i < 18; i++) { const b = mesh(new THREE.SphereGeometry(0.0075, 10, 8), bm, -0.04 + (i % 6) * 0.016, 0.01 + Math.floor(i / 6) * 0.011, -0.025 + ((i * 7) % 4) * 0.016, g); }
+      const n = 30, im = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0075, 12, 9), std(0xffffff, .62), n), cr = new THREE.InstancedMesh(new THREE.TorusGeometry(0.0024, 0.0009, 4, 8), std(0x1a1630, .8), n);
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color(), up = new THREE.Vector3();
+      for (let i = 0; i < n; i++) { const s = 0.85 + Math.random() * 0.3, pos = new THREE.Vector3(-0.04 + (i % 6) * 0.016 + (Math.random() - .5) * 0.004, 0.009 + Math.floor(i / 12) * 0.011 + Math.random() * 0.002, -0.026 + Math.floor((i % 12) / 6) * 0.017 + ((i * 7) % 3) * 0.006);
+        e.set(Math.random() * 6, Math.random() * 6, Math.random() * 6); q.setFromEuler(e); m4.compose(pos, q, new THREE.Vector3(s, s * 0.9, s)); im.setMatrixAt(i, m4);
+        im.setColorAt(i, c.setHSL(0.66 + Math.random() * 0.04, 0.3 + Math.random() * 0.2, 0.22 + Math.random() * 0.12));
+        up.set(0, 0, 1).applyQuaternion(q).multiplyScalar(0.0072 * s); m4.compose(pos.clone().add(up), q, new THREE.Vector3(s, s, s)); cr.setMatrixAt(i, m4); }
+      g.add(im); g.add(cr);
       R.ing.blueberries = g; }
     // dinner shelves
     { const S1 = TOP + 0.3, S2 = TOP + 0.48, wood = std(0x6a4630, .6), iron = std(0x1c1418, .4, .5);
@@ -545,9 +569,9 @@ const K = (() => {
       const bm = std(0xf0cf45, .5, 0, {map: TX.speckle([255, 255, 255], 20, '#6a4a20')}), tip = std(0x3a2a14, .7), stem = std(0x8a7a3a, .7);
       for (let i = 0; i < 3; i++) {
         const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(-0.085, 0, 0), new THREE.Vector3(0, 0, 0.055), new THREE.Vector3(0.085, 0, 0.01));
-        const tg = new THREE.TubeGeometry(curve, 28, 0.016, 7, false), p = tg.attributes.position, v = new THREE.Vector3();
-        for (let k = 0; k <= 28; k++) { const t = k / 28, c = curve.getPointAt(t), f = Math.pow(Math.sin(Math.PI * (0.06 + t * 0.88)), 0.55);
-          for (let j = 0; j <= 7; j++) { const idx = k * 8 + j; v.fromBufferAttribute(p, idx).sub(c).multiplyScalar(f).add(c); p.setXYZ(idx, v.x, v.y, v.z); } }
+        const tg = new THREE.TubeGeometry(curve, 32, 0.016, 10, false), p = tg.attributes.position, v = new THREE.Vector3();
+        for (let k = 0; k <= 32; k++) { const t = k / 32, c = curve.getPointAt(t), f = Math.pow(Math.sin(Math.PI * (0.06 + t * 0.88)), 0.55);
+          for (let j = 0; j <= 10; j++) { const idx = k * 11 + j, ridge = j % 2 ? 0.93 : 1.04; v.fromBufferAttribute(p, idx).sub(c).multiplyScalar(f * ridge).add(c); p.setXYZ(idx, v.x, v.y, v.z); } }
         tg.computeVertexNormals();
         const b = mesh(tg, bm, 0, 0.016 + i * 0.013, i * 0.014 - 0.02, g); b.rotation.y = (i - 1) * 0.12;
         const st = cyl(0.004, 0.006, 0.02, stem, -0.093, 0, 0, b, 8); st.rotation.z = Math.PI / 2 + 0.3;
@@ -640,34 +664,55 @@ const K = (() => {
   // ---------- tools ----------
   function tools() {
     R.tools = {};
+    const {roundBox, lathe} = R.kitHelpers;
+    const steelM = std(0xdad6d4, .22, .95), woodM = std(0xffffff, .6, 0, {map: TX.speckle([200, 154, 104], 12, '#8a5a30')});
+    // stoneware crock with a lip + glaze
     const crock = group(0.42, TOP, -1.46);
-    cyl(0.06, 0.055, 0.14, std(0x2b1d22, .3), 0, 0.07, 0, crock);
-    // whisk
+    mesh(lathe([[0, 0.004], [0.05, 0.002], [0.054, 0.01], [0.058, 0.07], [0.06, 0.128], [0.064, 0.136], [0.066, 0.142], [0.061, 0.144], [0.055, 0.135], [0.053, 0.012]], 40), std(0x2b1d22, .22, 0, {side: THREE.DoubleSide}), 0, 0, 0, crock);
+    // wooden spoon + ladle living in the crock
+    { const sg = group(-0.02, 0.05, 0.015, crock); cyl(0.0045, 0.0055, 0.23, woodM, 0, 0.1, 0, sg, 10);
+      const bw = mesh(new THREE.SphereGeometry(0.022, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), woodM, 0, 0.235, 0, sg); bw.scale.set(0.8, 0.35, 1.25); bw.rotation.x = Math.PI;
+      sg.rotation.set(0.25, 0, -0.32);
+     }
+    const teardrop = (w, h, seg = 40) => { const pts = []; for (let i = 0; i <= seg; i++) { const t = i / seg * Math.PI * 2; pts.push(new THREE.Vector3(Math.sin(t) * w * (0.55 + 0.45 * Math.cos(t * 0.5) ** 2) * (1 - 0.6 * Math.max(0, Math.cos(t))), -h * (1 - Math.cos(t)) / 2, 0)); } return new THREE.CatmullRomCurve3(pts, true); };
+    // whisk: tapered handle, steel ferrule, teardrop wires
     const wk = group(0.42, TOP + 0.05, -1.46);
-    cyl(0.012, 0.012, 0.13, std(0x7a1f2e, .4), 0, 0.12, 0, wk);
-    const wire = std(0xdad6d4, .25, .9);
-    for (let i = 0; i < 6; i++) { const t = mesh(new THREE.TorusGeometry(0.03, 0.0012, 4, 32), wire, 0, -0.005, 0, wk);
-      t.scale.set(1, 2.4, 1); t.rotation.y = i * Math.PI / 6; }
+    mesh(lathe([[0.009, 0.055], [0.0115, 0.065], [0.0125, 0.15], [0.0105, 0.18], [0.011, 0.186], [0.006, 0.19], [0, 0.19]], 20), std(0x7a1f2e, .35), 0, 0, 0, wk);
+    cyl(0.0095, 0.008, 0.022, steelM, 0, 0.046, 0, wk, 16);
+    { const wg = new THREE.TubeGeometry(teardrop(0.032, 0.115), 48, 0.0011, 4, true);
+      for (let i = 0; i < 6; i++) { const t = mesh(wg, steelM, 0, 0.038, 0, wk); t.rotation.y = i * Math.PI / 6; } }
     wk.rotation.z = 0.25; R.tools.whisk = pick(wk, 'tool:whisk', 'Whisk');
-    // spatula
+    // silicone spatula
     const sp = group(0.44, TOP + 0.05, -1.44);
-    cyl(0.008, 0.008, 0.2, std(0xffffff, .4), 0, 0.12, 0, sp);
-    const blade = box(0.055, 0.075, 0.008, std(0x7a1f2e, .55), 0, 0.0, 0, sp);
+    mesh(lathe([[0.006, 0.03], [0.0075, 0.06], [0.0085, 0.2], [0.009, 0.215], [0.006, 0.222], [0, 0.222]], 14), std(0xf4efe9, .35), 0, 0, 0, sp);
+    { const bl = mesh(roundBox(0.056, 0.078, 0.007, 0.0032, 4), std(0x7a1f2e, .5), 0, 0.0, 0, sp);
+      bl.geometry.attributes.position.array.forEach((v, i, a) => { if (i % 3 === 0) { const y = a[i + 1]; if (y < -0.025 && v > 0.012) a[i] = v - (-0.025 - y) * 0.5; } });
+      bl.geometry.computeVertexNormals(); }
     sp.rotation.z = -0.3; R.tools.spatula = pick(sp, 'tool:spatula', 'Spatula');
-    // hand mixer
+    // hand mixer: rounded motor body, loop handle, speed slider, eject button, vents, real wire beaters
     const mx = group(0.6, TOP, -1.36);
-    const body = box(0.16, 0.07, 0.07, std(0xf7f1ec, .3), 0, 0.12, 0, mx);
-    box(0.12, 0.025, 0.04, std(0xf7f1ec, .3), -0.01, 0.17, 0, mx);
-    box(0.03, 0.05, 0.03, std(0xf7f1ec, .3), -0.06, 0.15, 0, mx);
-    const beat = std(0xdad6d4, .25, .9);
-    [-0.02, 0.03].forEach(bx => { cyl(0.003, 0.003, 0.08, beat, bx, 0.045, 0, mx, 6);
-      const b = mesh(new THREE.SphereGeometry(0.014, 10, 8), new THREE.MeshStandardMaterial({color: 0xdad6d4, metalness: .9, roughness: .25, wireframe: true}), bx, 0.01, 0, mx); b.scale.y = 1.5; });
+    const shell = std(0xf7f1ec, .28, 0, {}), accent = std(0x7a1f2e, .35), dark = std(0x231a1d, .5);
+    mesh(roundBox(0.17, 0.072, 0.074, 0.03, 6), shell, 0, 0.12, 0, mx);
+    mesh(roundBox(0.03, 0.06, 0.076, 0.012, 4), accent, -0.083, 0.12, 0, mx);
+    mesh(roundBox(0.125, 0.024, 0.036, 0.011, 4), shell, -0.012, 0.188, 0, mx);
+    mesh(roundBox(0.028, 0.05, 0.034, 0.012, 4), shell, -0.062, 0.162, 0, mx);
+    mesh(roundBox(0.024, 0.04, 0.034, 0.01, 4), shell, 0.044, 0.165, 0, mx);
+    mesh(roundBox(0.04, 0.006, 0.014, 0.0025, 3), dark, 0.0, 0.2, 0, mx);
+    mesh(roundBox(0.01, 0.009, 0.012, 0.003, 3), accent, -0.006, 0.203, 0, mx);
+    mesh(roundBox(0.018, 0.008, 0.02, 0.004, 3), dark, 0.07, 0.158, 0, mx);
+    for (let i = 0; i < 4; i++) box(0.002, 0.04, 0.03, dark, -0.098 + 0.0, 0.12, -0.03 + i * 0.02, mx);
+    mesh(roundBox(0.06, 0.008, 0.05, 0.004, 3), dark, 0.0035, 0.084, 0, mx);
+    { const cord = new THREE.CatmullRomCurve3([new THREE.Vector3(-0.1, 0.12, 0), new THREE.Vector3(-0.15, 0.1, 0.02), new THREE.Vector3(-0.17, 0.02, 0.06), new THREE.Vector3(-0.12, 0.004, 0.12), new THREE.Vector3(-0.02, 0.004, 0.14)]);
+      mesh(new THREE.TubeGeometry(cord, 30, 0.003, 6, false), shell, 0, 0, 0, mx); }
+    { const loop = new THREE.TubeGeometry(teardrop(0.016, 0.05, 32), 36, 0.0011, 4, true);
+      [-0.017, 0.024].forEach(bx => { cyl(0.0028, 0.0028, 0.05, steelM, bx, 0.06, 0, mx, 8); cyl(0.0045, 0.0045, 0.008, steelM, bx, 0.082, 0, mx, 10);
+        for (let i = 0; i < 4; i++) { const l = mesh(loop, steelM, bx, 0.044, 0, mx); l.rotation.y = i * Math.PI / 4; } }); }
     R.tools.mixer = pick(mx, 'tool:mixer', 'Hand mixer');
     for (const k in R.tools) R.tools[k].userData.home = R.tools[k].position.clone(), R.tools[k].userData.homeRot = R.tools[k].rotation.clone();
     // rolling pin
     const rp = group(0.9, TOP + 0.03, -1.47);
-    cyl(0.028, 0.028, 0.26, std(0xd4a878, .55), 0, 0, 0, rp).rotation.z = Math.PI / 2;
-    [-1, 1].forEach(s => cyl(0.012, 0.014, 0.07, std(0xb88a58, .5), s * 0.165, 0, 0, rp).rotation.z = Math.PI / 2);
+    { const pin = mesh(lathe([[0, -0.13], [0.024, -0.13], [0.0275, -0.125], [0.028, -0.11], [0.028, 0.11], [0.0275, 0.125], [0.024, 0.13], [0, 0.13]], 28), std(0xffffff, .55, 0, {map: TX.speckle([212, 168, 120], 10, '#a0703a')}), 0, 0, 0, rp); pin.rotation.z = Math.PI / 2;
+      [-1, 1].forEach(s => { const h = mesh(lathe([[0, 0], [0.008, 0], [0.01, 0.008], [0.013, 0.03], [0.014, 0.055], [0.011, 0.07], [0, 0.072]], 18), std(0xb88a58, .45), s * 0.13, 0, 0, rp); h.rotation.z = -s * Math.PI / 2; }); }
     R.pin = rp; rp.userData.home = rp.position.clone();
   }
 
@@ -836,21 +881,57 @@ const K = (() => {
       b.scale.y = 1.4; b.castShadow = false; R.bulbs.push(b);
     });
     // little tree on right counter
-    const tg = group(3.0, TOP, -1.42);
-    cyl(0.04, 0.035, 0.06, std(0x7a1f2e, .5), 0, 0.03, 0, tg);
-    cyl(0.01, 0.01, 0.04, std(0x6a4a30, .8), 0, 0.08, 0, tg);
-    const tm = std(0x1f5a3a, .85);
-    [[0.11, 0.14, 0.15], [0.085, 0.12, 0.23], [0.06, 0.1, 0.3]].forEach(([r, h, y]) => {
-      const c = mesh(new THREE.ConeGeometry(r, h, 24), tm, 0, y, 0, tg); });
-    const star = mesh(new THREE.OctahedronGeometry(0.018), new THREE.MeshStandardMaterial({color: 0xffd24a, emissive: 0xffb020, emissiveIntensity: 1.5}), 0, 0.37, 0, tg);
-    for (let i = 0; i < 14; i++) { const a = i * 2.4, y = 0.12 + i * 0.016, r = 0.105 - i * 0.0055;
+    const tg = group(3.0, TOP, -1.42), {lathe} = R.kitHelpers;
+    mesh(lathe([[0, 0], [0.034, 0], [0.04, 0.05], [0.046, 0.052], [0.047, 0.064], [0.042, 0.065], [0.04, 0.058], [0, 0.058]], 32), std(0x7a1f2e, .35), 0, 0, 0, tg);
+    cyl(0.009, 0.012, 0.05, std(0x5a3a24, .85), 0, 0.08, 0, tg, 10);
+    const TT = 8, treeR = y => 0.125 * (1 - (y - 0.08) / 0.3);
+    for (let i = 0; i < TT; i++) {
+      const t = i / TT, r = 0.13 * (1 - t * 0.86), h = 0.075 - t * 0.02, y = 0.115 + t * 0.235;
+      const geo = new THREE.ConeGeometry(r, h, 56, 4, true), p = geo.attributes.position, v = new THREE.Vector3();
+      for (let k = 0; k < p.count; k++) { v.fromBufferAttribute(p, k); const ny = (v.y + h / 2) / h, a = Math.atan2(v.z, v.x), kk = 1 - ny;
+        const tuft = 0.5 + 0.5 * Math.sin(a * 11 + i * 1.7) * Math.sin(a * 4 - i);
+        v.x *= 1 + 0.2 * kk * tuft; v.z *= 1 + 0.2 * kk * tuft; v.y -= kk * 0.014 * (0.4 + tuft) + TX.fbm(v.x * 90, v.z * 90 + i, 2) * 0.004; p.setXYZ(k, v.x, v.y, v.z); }
+      geo.computeVertexNormals();
+      const col = new THREE.Color(0x1d5234).offsetHSL((i % 2) * 0.01, 0, -0.02 + (i % 3) * 0.015);
+      mesh(geo, std(col, .92, 0, {side: THREE.DoubleSide, bumpMap: TX.speckle([255, 255, 255], 60, '#000000'), bumpScale: 0.002}), 0, y, 0, tg);
+    }
+    // gold garland spiral
+    { const pts = []; for (let k = 0; k <= 90; k++) { const t = k / 90, y = 0.1 + t * 0.24, r = 0.13 * (1 - (y - 0.1) / 0.27) * 0.92 + 0.008, a = t * Math.PI * 7; pts.push(new THREE.Vector3(Math.cos(a) * r, y - 0.012 * Math.abs(Math.sin(a * 2)), Math.sin(a) * r)); }
+      mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 220, 0.0028, 5, false), std(0xd9b040, .3, .85), 0, 0, 0, tg); }
+    // glass ornaments with caps
+    { const oc = [0x7a1f2e, 0xc9a227, 0xd8d8e0, 0x1a1214, 0xb3203a];
+      for (let i = 0; i < 20; i++) { const y = 0.11 + (i / 20) * 0.22, a = i * 2.39 + 0.5, r = 0.125 * (1 - (y - 0.1) / 0.28) * 0.9 + 0.01;
+        const og = group(Math.cos(a) * r, y - 0.012, Math.sin(a) * r, tg), s = 0.006 + (1 - i / 20) * 0.003;
+        mesh(new THREE.SphereGeometry(s, 14, 10), new THREE.MeshPhysicalMaterial({color: oc[i % oc.length], metalness: .7, roughness: .18, clearcoat: 1}), 0, 0, 0, og);
+        cyl(s * 0.35, s * 0.35, s * 0.4, std(0xd9b040, .3, .9), 0, s, 0, og, 8); } }
+    // 5 point star
+    { const sh = new THREE.Shape(); for (let k = 0; k < 10; k++) { const a = Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 0.009 : 0.022; k ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+      const sg = new THREE.ExtrudeGeometry(sh, {depth: 0.004, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 1}); sg.center();
+      mesh(sg, new THREE.MeshStandardMaterial({color: 0xffd24a, emissive: 0xffb020, emissiveIntensity: 1.4, metalness: .5, roughness: .3}), 0, 0.375, 0, tg); }
+    // presents
+    [[0.1, 0.07, 0.055, 0.05, 0x7a1f2e, 0xd9b040], [-0.085, 0.06, 0.05, 0.04, 0x1a1214, 0xb3203a], [0.02, 0.11, 0.045, 0.035, 0xf2ede4, 0x7a1f2e]].forEach(([px, pz, w, h, c, rc]) => {
+      const pg = group(px, 0, pz, tg); pg.rotation.y = px * 6;
+      box(w, h, w, std(c, .5), 0, h / 2, 0, pg); box(w + 0.001, h + 0.001, 0.008, std(rc, .35, .3), 0, h / 2, 0, pg); box(0.008, h + 0.001, w + 0.001, std(rc, .35, .3), 0, h / 2, 0, pg);
+      [-1, 1].forEach(s => { const bw = mesh(new THREE.TorusGeometry(0.008, 0.0025, 6, 14), std(rc, .35, .3), s * 0.007, h + 0.004, 0, pg); bw.scale.set(1, .7, .5); bw.rotation.z = s * 0.5; }); });
+    for (let i = 0; i < 18; i++) { const a = i * 2.4 + 1.2, y = 0.12 + i * 0.0125, r = 0.125 * (1 - (y - 0.1) / 0.28) * 0.95 + 0.006;
       const c = cols[i % cols.length];
       const b = mesh(new THREE.SphereGeometry(0.007, 8, 6), new THREE.MeshStandardMaterial({color: c, emissive: c, emissiveIntensity: 2}), Math.cos(a) * r, y, Math.sin(a) * r, tg);
       R.bulbs.push(b); }
     // utensil jar + plant on left
     const pot = group(-2.75, TOP, -1.45);
-    cyl(0.05, 0.04, 0.09, std(0x2b1d22, .4), 0, 0.045, 0, pot);
-    for (let i = 0; i < 7; i++) { const l = mesh(new THREE.SphereGeometry(0.03, 10, 8), std(0x3f7a4a, .7), Math.cos(i) * 0.03, 0.11 + (i % 3) * 0.02, Math.sin(i) * 0.03, pot); l.scale.set(1, .5, 1.6); l.rotation.y = i; }
+    { const {lathe} = R.kitHelpers;
+      mesh(lathe([[0, 0], [0.036, 0], [0.044, 0.07], [0.052, 0.072], [0.053, 0.09], [0.047, 0.091], [0.045, 0.08], [0, 0.08]], 32), std(0x2b1d22, .35), 0, 0, 0, pot);
+      const soil = mesh(new THREE.CircleGeometry(0.045, 24), std(0x2a1c14, .95, 0, {bumpMap: TX.lumps(.5), bumpScale: 0.002}), 0, 0.084, 0, pot); soil.rotation.x = -Math.PI / 2;
+      const leaf = new THREE.PlaneGeometry(1, 1, 4, 6), lp = leaf.attributes.position;
+      for (let k = 0; k < lp.count; k++) { const x = lp.getX(k), y = lp.getY(k) + 0.5, w = Math.pow(Math.sin(Math.PI * Math.min(1, y * 1.05)), 0.8) * 0.5;
+        lp.setXYZ(k, x * 2 * w, y, (x * x) * 0.5 - y * y * 0.12); }
+      leaf.computeVertexNormals();
+      const lm = [std(0x3e8a42, .5, 0, {side: THREE.DoubleSide}), std(0x4f9c4a, .5, 0, {side: THREE.DoubleSide}), std(0x2f7438, .55, 0, {side: THREE.DoubleSide})], stemM = std(0x4a7a34, .7);
+      for (let s = 0; s < 6; s++) { const a = s * 1.05, sx = Math.cos(a) * 0.018, sz = Math.sin(a) * 0.018, hgt = 0.06 + (s % 3) * 0.02;
+        const st = cyl(0.0018, 0.0022, hgt, stemM, sx, 0.084 + hgt / 2, sz, pot, 6); st.rotation.set(Math.sin(a) * 0.25, 0, -Math.cos(a) * 0.25);
+        for (let l = 0; l < 4; l++) { const ly = 0.09 + hgt * (0.35 + l * 0.22), sc = 0.03 - l * 0.004, la = a + l * 1.9;
+          const lf = mesh(leaf, lm[(s + l) % 3], sx * (1.3 + l * 0.2), ly, sz * (1.3 + l * 0.2), pot); lf.scale.setScalar(sc);
+          lf.rotation.set(-1.0 + l * 0.15, -la + Math.PI / 2, 0, 'YXZ'); } } }
     // cookbook stand
     const cb = box(0.18, 0.24, 0.025, std(0x7a1f2e, .6), -2.95, TOP + 0.12, -1.48); cb.rotation.x = -0.25;
     // dish towel on oven handle
