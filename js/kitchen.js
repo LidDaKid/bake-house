@@ -260,6 +260,9 @@ const K = (() => {
       // front row (z -1.13)
       butter: [-1.7, -1.13], egg: [-1.45, -1.12], vanilla: [-1.25, -1.12], baking_soda: [-1.12, -1.12], baking_powder: [-0.99, -1.12],
       salt: [-0.87, -1.12], yeast: [-0.76, -1.1], cinnamon: [-0.66, -1.1], ginger: [-0.56, -1.1],
+      // shelves (z -1.53)
+      oats: [-1.78, -1.53], powdered_sugar: [-1.58, -1.53], pumpkin: [-1.4, -1.53], cornmeal: [-1.22, -1.53], cake_mix: [-1.03, -1.53],
+      peanut_butter: [-1.79, -1.53], honey: [-1.63, -1.53], cream_of_tartar: [-1.49, -1.53], sprinkles: [-1.35, -1.53], evap_milk: [-1.2, -1.53], white_chips: [-1.04, -1.53],
     };
     const lab = (text, bg, fg, extra = {}) => std(0xffffff, .65, 0, {map: TX.label(Object.assign({text, bg, fg}, extra))});
     const plain = c => std(c, .6);
@@ -330,6 +333,22 @@ const K = (() => {
       for (let i = 0; i < 6; i++) { const e = mesh(new THREE.SphereGeometry(0.022, 20, 14), em, -0.075 + (i % 3) * 0.075 * 0.75 + (i % 3) * 0.02, 0.055, i < 3 ? -0.022 : 0.022, g);
         e.position.x = -0.06 + (i % 3) * 0.06; e.scale.y = 1.3; R.eggs.push(e); }
       R.ing.egg = g; }
+    // two floating shelves
+    { const S1 = TOP + 0.3, S2 = TOP + 0.48, wood = std(0x6a4630, .6), iron = std(0x1c1418, .4, .5);
+      [S1, S2].forEach(y => { box(1.0, 0.022, 0.16, wood, -1.4, y - 0.011, -1.52); [-1.86, -0.94].forEach(x => box(0.018, 0.07, 0.11, iron, x, y - 0.05, -1.545)); });
+      R.ing.oats = can('oats', 0.048, 0.15, 'OATS', '#f2e6cf', '#7a4a1a', 0xc93b32);
+      R.ing.powdered_sugar = bag('powdered_sugar', 0.1, 0.13, 0.055, 'POWDERED\nSUGAR', '#ffffff', '#7a1f2e', '#f3dde2');
+      R.ing.pumpkin = can('pumpkin', 0.038, 0.1, 'PUMPKIN', '#e07a1e', '#ffffff', 0xb8b4b2);
+      R.ing.cornmeal = bag('cornmeal', 0.1, 0.13, 0.055, 'CORN\nMEAL', '#f0c850', '#7a3a10', '#fbe7a8');
+      R.ing.cake_mix = boxPkg('cake_mix', 0.11, 0.14, 0.035, lab('STRAWBERRY\nCAKE MIX', '#f4a3b8', '#7a1f2e', {w: 256, h: 384, size: 44}), '#f4a3b8');
+      R.ing.peanut_butter = can('peanut_butter', 0.04, 0.09, 'PEANUT\nBUTTER', '#f4e2c0', '#8a4a1a', 0xd23e3e, {size: 50});
+      R.ing.honey = bottle('honey', 0.028, 0.075, 0.011, 'HONEY', '#ffe7a0', '#8a5a10', 0xffc040, 0xe0a020, 0x222222);
+      R.ing.cream_of_tartar = bottle('cream_of_tartar', 0.02, 0.065, 0.018, 'TARTAR', '#ffffff', '#555555', 0xffffff, 0xf4f4f4, 0x2b1d22);
+      R.ing.sprinkles = bottle('sprinkles', 0.022, 0.07, 0.02, 'SPRINKLES', '#ffffff', '#e8679a', 0xffffff, 0xff7aa8, 0x5ad18a);
+      R.ing.evap_milk = can('evap_milk', 0.036, 0.085, 'EVAP\nMILK', '#2c63b8', '#ffffff', 0xb8b4b2, {size: 52});
+      R.ing.white_chips = bag('white_chips', 0.09, 0.085, 0.04, 'WHITE\nCHIPS', '#f3ead6', '#7a1f2e', '#ffffff');
+      ['oats', 'powdered_sugar', 'pumpkin', 'cornmeal', 'cake_mix'].forEach(id => R.ing[id].position.y = S1);
+      ['peanut_butter', 'honey', 'cream_of_tartar', 'sprinkles', 'evap_milk', 'white_chips'].forEach(id => R.ing[id].position.y = S2); }
     // bananas
     { const g = group(-0.4, TOP, -1.16); R.bananas = [];
       const bm = std(0xf2d24a, .5), tip = std(0x3a2a14, .7);
@@ -487,9 +506,19 @@ const K = (() => {
       [[0, d / 2], [0, -d / 2]].forEach(([x, z]) => box(w + 0.006, h, 0.004, dk, x, h / 2, z, lf));
       [[w / 2, 0], [-w / 2, 0]].forEach(([x, z]) => box(0.004, h, d, dk, x, h / 2, z, lf));
       lf.userData.area = w * d * 1e4; lf.userData.shape = 'loaf'; lf.userData.w = w; lf.userData.d = d; lf.userData.h = h; }
-    R.pans = {square: sq, round: rd, loaf: lf};
+    const pie = group(0.85, TOP, -1.2);
+    { const dish = [[0, 0], [0.095, 0], [0.12, 0.036], [0.13, 0.037], [0.13, 0.041], [0.118, 0.04], [0.093, 0.005], [0, 0.005]].map(([a, b]) => new THREE.Vector2(a, b));
+      mesh(new THREE.LatheGeometry(dish, 64), std(0xf3ebe4, .2, 0, {side: THREE.DoubleSide}), 0, 0, 0, pie);
+      const cm = std(0xecd3a0, .7, 0, {side: THREE.DoubleSide});
+      const crust = [[0, 0.006], [0.091, 0.006], [0.116, 0.039], [0.124, 0.043], [0.12, 0.047], [0.108, 0.043], [0.086, 0.013], [0, 0.013]].map(([a, b]) => new THREE.Vector2(a, b));
+      mesh(new THREE.LatheGeometry(crust, 64), cm, 0, 0, 0, pie);
+      for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2; const f = mesh(new THREE.SphereGeometry(0.008, 8, 6), cm, Math.cos(a) * 0.119, 0.045, Math.sin(a) * 0.119, pie); f.scale.set(1, .7, 1.3); f.rotation.y = -a; }
+      pie.userData.crustMat = cm;
+      pie.userData.area = Math.PI * 0.092 * 0.092 * 1e4; pie.userData.shape = 'round'; pie.userData.size = 0.092; pie.userData.h = 0.035; }
+    R.pans = {square: sq, round: rd, loaf: lf, pie};
     for (const k in R.pans) { const p = R.pans[k]; p.visible = false; p.userData.home = p.position.clone();
-      p.userData.fill = group(0, 0, 0, p); pick(p, 'pan', 'Pan'); }
+      p.userData.fill = group(0, k === 'pie' ? 0.013 : 0, 0, p); pick(p, 'pan', 'Pan'); }
+    { const pc = R.pans.pie.children, cm2 = pc[1].material; pc.forEach((c, i) => { if (i >= 2 && c.isMesh) c.material = cm2; }); R.pans.pie.userData.crustMat = cm2; }
 
     // skillet on front-left burner
     const sk = group(1.6, TOP + 0.004, -1.12);

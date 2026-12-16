@@ -18,11 +18,22 @@ const ING = {
   salt:         {name:'Salt',           color:'#ffffff', measure:'spoon', gpt:6.0, kind:'salt'},
   yeast:        {name:'Yeast',          color:'#c9a46a', measure:'spoon', gpt:3.1, kind:'yeast'},
   cinnamon:     {name:'Cinnamon',       color:'#8a4d24', measure:'spoon', gpt:2.6, kind:'spice'},
-  banana:       {name:'Bananas',        color:'#e6d08e', measure:'count', each:118, kind:'fruit'},
+  peanut_butter:{name:'Peanut Butter',  color:'#c8873e', measure:'pour', gpc:256, rate:16, kind:'nut'},
+  oats:         {name:'Oats',           color:'#dcc493', measure:'pour', gpc:80,  rate:35, kind:'grain'},
+  honey:        {name:'Honey',          color:'#e0a020', measure:'pour', gpc:340, rate:14, kind:'syrup', liquid:true},
+  powdered_sugar:{name:'Powdered Sugar',color:'#fdfdfb', measure:'pour', gpc:120, rate:40, kind:'sugar'},
+  cream_of_tartar:{name:'Cream of Tartar',color:'#ffffff', measure:'spoon', gpt:3.1, kind:'acid'},
+  pumpkin:      {name:'Pumpkin',        color:'#d0741c', measure:'pour', gpc:245, rate:20, kind:'fruit'},
+  cornmeal:     {name:'Cornmeal',       color:'#efc64e', measure:'pour', gpc:150, rate:40, kind:'grain'},
+  banana:       {name:'Bananas',        color:'#e6d08e', measure:'count', each:118, kind:'fruit', unit:'banana'},
+  sprinkles:    {name:'Sprinkles',      color:'#ff7aa8', measure:'pour', gpc:165, rate:30, kind:'sprinkles'},
+  white_chips:  {name:'White Choc Chips', color:'#f3ead6', measure:'pour', gpc:170, rate:34, kind:'addin'},
+  cake_mix:     {name:'Strawberry Cake Mix', color:'#f4a3b8', measure:'count', each:432, kind:'mix', unit:'box', addLabel:'Dump in the box'},
+  evap_milk:    {name:'Evaporated Milk', color:'#f3e8d0', measure:'count', each:354, kind:'liquid', liquid:true, unit:'can', addLabel:'Pour in the can'},
   ginger:       {name:'Ginger',         color:'#c49a4f', measure:'spoon', gpt:1.8, kind:'spice'},
 };
 const ING_ORDER = ['flour','sugar','brown_sugar','cocoa','butter','egg','milk','oil','water','molasses','chips',
-  'vanilla','baking_soda','baking_powder','salt','yeast','cinnamon','ginger','banana'];
+  'vanilla','baking_soda','baking_powder','salt','yeast','cinnamon','ginger','banana','peanut_butter','oats','honey','powdered_sugar','cream_of_tartar','pumpkin','cornmeal','sprinkles','white_chips','cake_mix','evap_milk'];
 
 const SPOONS = [
   {id:'1/8', label:'⅛ tsp', tsp:0.125},
@@ -36,7 +47,7 @@ const SPOONS = [
 // show: how the amount is written on the card (default "<g> g")
 const RECIPES = [
   {
-    id:'ccc', name:'Chocolate Chip Cookies', method:'scoop', diff:1,
+    id:'ccc', cat:'cookies', name:'Chocolate Chip Cookies', method:'scoop', diff:1,
     ing:{butter:113, sugar:100, brown_sugar:107, egg:50, vanilla:4.2, flour:156, baking_soda:2.75, salt:3, chips:170},
     show:{egg:'1 egg', vanilla:'1 tsp', baking_soda:'½ tsp', salt:'½ tsp', butter:'113 g, softened'},
     butter:'soft', cream:true,
@@ -45,7 +56,7 @@ const RECIPES = [
       'Scoop 3 tbsp balls, 2 in apart','Bake 375°F, 10–12 min, until edges are golden'],
   },
   {
-    id:'ginger', name:'Gingerbread People', method:'cutout', diff:2,
+    id:'ginger', cat:'cookies', name:'Gingerbread People', method:'cutout', diff:2,
     ing:{butter:113, brown_sugar:160, molasses:164, egg:50, vanilla:4.2, flour:375, baking_soda:5.5, salt:3, ginger:5.4, cinnamon:5.2},
     show:{egg:'1 egg', vanilla:'1 tsp', baking_soda:'1 tsp', salt:'½ tsp', ginger:'1 tbsp', cinnamon:'2 tsp', butter:'113 g, softened'},
     butter:'soft', cream:true,
@@ -54,7 +65,7 @@ const RECIPES = [
       'Chill the dough 1 hr','Flour the counter, roll ¼ in (6 mm) thick','Cut shapes','Bake 350°F, 8–10 min','Decorate'],
   },
   {
-    id:'sugar', name:'Sugar Cookie Cutouts', method:'cutout', diff:2,
+    id:'sugar', cat:'cookies', name:'Sugar Cookie Cutouts', method:'cutout', diff:2,
     ing:{butter:170, sugar:150, egg:50, vanilla:8.4, flour:281, baking_powder:4, salt:3},
     show:{egg:'1 egg', vanilla:'2 tsp', baking_powder:'1 tsp', salt:'½ tsp', butter:'170 g, softened'},
     butter:'soft', cream:true,
@@ -63,7 +74,7 @@ const RECIPES = [
       'Chill the dough 1 hr','Flour the counter, roll ¼ in (6 mm) thick','Cut shapes','Bake 350°F, 8–10 min, barely golden edges','Decorate'],
   },
   {
-    id:'brownies', name:'Fudgy Brownies', method:'pan', pan:'square', diff:1,
+    id:'brownies', cat:'cakes', name:'Fudgy Brownies', method:'pan', pan:'square', diff:1,
     ing:{butter:113, sugar:200, egg:100, vanilla:4.2, cocoa:28, flour:63, salt:1.5, baking_powder:1},
     show:{egg:'2 eggs', vanilla:'1 tsp', salt:'¼ tsp', baking_powder:'¼ tsp', butter:'113 g, melted'},
     butter:'melted', cream:false,
@@ -72,7 +83,7 @@ const RECIPES = [
       'Grease or line an 8 in square pan','Spread batter in pan','Bake 350°F, 23–27 min'],
   },
   {
-    id:'cake', name:'Vanilla Cake', method:'pan', pan:'round', diff:2,
+    id:'cake', cat:'cakes', name:'Vanilla Cake', method:'pan', pan:'round', diff:2,
     ing:{butter:113, sugar:200, egg:100, vanilla:8.4, flour:188, baking_powder:8, salt:3, milk:180},
     show:{egg:'2 eggs', vanilla:'2 tsp', baking_powder:'2 tsp', salt:'½ tsp', butter:'113 g, softened'},
     butter:'soft', cream:true,
@@ -82,7 +93,7 @@ const RECIPES = [
       'Bake 350°F, 28–32 min, until a toothpick comes out clean'],
   },
   {
-    id:'pancakes', name:'Fluffy Pancakes', method:'griddle', diff:2,
+    id:'pancakes', cat:'breakfast', name:'Fluffy Pancakes', method:'griddle', diff:2,
     ing:{flour:188, sugar:25, baking_powder:8, salt:3, milk:300, egg:50, butter:43, vanilla:4.2},
     show:{egg:'1 egg', baking_powder:'2 tsp', salt:'½ tsp', vanilla:'1 tsp', butter:'43 g, melted'},
     butter:'melted', cream:false,
@@ -91,7 +102,7 @@ const RECIPES = [
       'Heat pan to medium, butter it','Pour ¼ cup per pancake','Flip when bubbles pop + edges look set','Cook 1–2 min more'],
   },
   {
-    id:'bread', name:'Sandwich Bread', method:'loaf', diff:3,
+    id:'bread', cat:'breads', name:'Sandwich Bread', method:'loaf', diff:3,
     ing:{flour:406, water:266, yeast:7, salt:9, sugar:25, oil:27},
     show:{yeast:'2¼ tsp', salt:'1½ tsp', water:'266 g, warm'},
     butter:null, cream:false,
@@ -100,7 +111,7 @@ const RECIPES = [
       'Shape into a greased loaf pan','Proof until doubled, ~1 in above the rim','Bake 375°F, 30–35 min, to 190–200°F inside'],
   },
   {
-    id:'dblchoc', name:'Double Chocolate Cookies', method:'scoop', diff:1,
+    id:'dblchoc', cat:'cookies', name:'Double Chocolate Cookies', method:'scoop', diff:1,
     ing:{butter:113, sugar:100, brown_sugar:107, egg:50, vanilla:4.2, flour:125, cocoa:28, baking_soda:2.75, salt:1.5, chips:170},
     show:{egg:'1 egg', vanilla:'1 tsp', baking_soda:'½ tsp', salt:'¼ tsp', butter:'113 g, softened'},
     butter:'soft', cream:true, dark:true,
@@ -109,7 +120,7 @@ const RECIPES = [
       'Scoop 3 tbsp balls, 2 in apart','Bake 350°F, 10–12 min — they firm up as they cool'],
   },
   {
-    id:'shortbread', name:'Shortbread Cutouts', method:'cutout', diff:2,
+    id:'shortbread', cat:'cookies', name:'Shortbread Cutouts', method:'cutout', diff:2,
     ing:{butter:227, sugar:100, vanilla:4.2, flour:250, salt:1.5},
     show:{vanilla:'1 tsp', salt:'¼ tsp', butter:'227 g, softened'},
     butter:'soft', cream:true,
@@ -118,7 +129,7 @@ const RECIPES = [
       'Chill the dough 1 hr','Flour the counter, roll ¼ in (6 mm) thick','Cut shapes','Bake 325°F, 15–18 min — pale with just-golden edges','Decorate'],
   },
   {
-    id:'blondies', name:'Blondies', method:'pan', pan:'square', diff:1,
+    id:'blondies', cat:'cakes', name:'Blondies', method:'pan', pan:'square', diff:1,
     ing:{butter:113, brown_sugar:213, egg:50, vanilla:4.2, flour:125, baking_powder:1, salt:1.5, chips:85},
     show:{egg:'1 egg', vanilla:'1 tsp', baking_powder:'¼ tsp', salt:'¼ tsp', butter:'113 g, melted'},
     butter:'melted', cream:false,
@@ -127,7 +138,7 @@ const RECIPES = [
       'Grease or line an 8 in square pan','Spread batter in pan','Bake 350°F, 22–26 min, golden on top'],
   },
   {
-    id:'chococake', name:'Chocolate Cake', method:'pan', pan:'round', diff:2,
+    id:'chococake', cat:'cakes', name:'Chocolate Cake', method:'pan', pan:'round', diff:2,
     ing:{sugar:200, flour:110, cocoa:28, baking_powder:3, baking_soda:4.1, salt:3, egg:50, milk:120, oil:55, vanilla:4.2, water:118},
     show:{egg:'1 egg', baking_powder:'¾ tsp', baking_soda:'¾ tsp', salt:'½ tsp', vanilla:'1 tsp', water:'118 g, boiling'},
     butter:null, cream:false, dark:true,
@@ -137,13 +148,167 @@ const RECIPES = [
       'Bake 350°F, 30–35 min, until a toothpick comes out clean'],
   },
   {
-    id:'banana', name:'Banana Bread', method:'pan', pan:'loaf', diff:2,
-    ing:{banana:354, butter:76, baking_soda:5.5, salt:0.75, sugar:150, egg:50, vanilla:4.2, flour:188},
-    show:{banana:'3 ripe, mashed', egg:'1 egg', baking_soda:'1 tsp', salt:'⅛ tsp', vanilla:'1 tsp', butter:'76 g, melted'},
+    id:'banana', cat:'breads', name:'Banana Bread', method:'pan', pan:'loaf', diff:2,
+    ing:{banana:354, butter:71, baking_soda:5.5, salt:0.75, sugar:150, egg:50, vanilla:4.2, flour:188},
+    show:{banana:'3 ripe, mashed', egg:'1 egg', baking_soda:'1 tsp', salt:'⅛ tsp', vanilla:'1 tsp', butter:'71 g, melted'},
     butter:'melted', cream:false,
     oven:350, minutes:60, target:200, brown:1.25, gluten:25,
     steps:['Mash the bananas in the bowl','Stir in melted butter','Mix in soda + salt, then sugar, egg + vanilla','Stir in flour — just until no dry streaks',
       'Grease a loaf pan','Pour in batter','Bake 350°F, 55–65 min, until a toothpick comes out clean'],
+  },
+  {
+    id:'pb', cat:'cookies', name:'Peanut Butter Cookies', method:'scoop', diff:1,
+    ing:{butter:113, peanut_butter:128, sugar:100, brown_sugar:107, egg:50, flour:156, baking_soda:4.1, baking_powder:2, salt:1.5},
+    show:{egg:'1 egg', baking_soda:'¾ tsp', baking_powder:'½ tsp', salt:'¼ tsp', butter:'113 g, softened'},
+    butter:'soft', cream:true, spread:0.7,
+    oven:375, minutes:10, refSize:50, target:192, brown:1.0, gluten:60,
+    steps:['Cream soft butter, peanut butter + both sugars','Beat in the egg','Mix in flour, soda, baking powder + salt',
+      'Scoop 3 tbsp balls, press a criss-cross with a fork','Bake 375°F, 9–10 min'],
+  },
+  {
+    id:'oatmeal', cat:'cookies', name:'Oatmeal Chocolate Chip Cookies', method:'scoop', diff:1,
+    ing:{butter:113, brown_sugar:107, sugar:50, egg:50, vanilla:4.2, flour:94, baking_soda:2.75, cinnamon:1.3, salt:1.5, oats:120, chips:85},
+    show:{egg:'1 egg', vanilla:'1 tsp', baking_soda:'½ tsp', cinnamon:'½ tsp', salt:'¼ tsp', butter:'113 g, softened'},
+    butter:'soft', cream:true, spread:0.8,
+    oven:350, minutes:11, refSize:50, target:192, brown:1.0, gluten:60,
+    steps:['Cream soft butter + both sugars','Beat in egg + vanilla','Mix in flour, soda, cinnamon + salt','Stir in oats + chips',
+      'Scoop 3 tbsp balls','Bake 350°F, 10–12 min, golden edges'],
+  },
+  {
+    id:'snicker', cat:'cookies', name:'Snickerdoodles', method:'scoop', diff:2,
+    ing:{butter:113, sugar:150, egg:50, vanilla:4.2, flour:188, cream_of_tartar:3.1, baking_soda:2.75, salt:1.5},
+    show:{egg:'1 egg', vanilla:'1 tsp', cream_of_tartar:'1 tsp', baking_soda:'½ tsp', salt:'¼ tsp', butter:'113 g, softened'},
+    butter:'soft', cream:true, coat:'cinsugar', spread:1,
+    oven:375, minutes:9, refSize:50, target:190, brown:0.7, gluten:60,
+    steps:['Cream soft butter + sugar','Beat in egg + vanilla','Mix in flour, cream of tartar, soda + salt',
+      'Scoop balls + roll them in cinnamon sugar','Bake 375°F, 8–10 min — they should still look a little soft'],
+  },
+  {
+    id:'crinkle', cat:'cookies', name:'Chocolate Crinkles', method:'scoop', diff:2,
+    ing:{cocoa:43, sugar:200, oil:55, egg:100, vanilla:4.2, flour:125, baking_powder:4, salt:1.5},
+    show:{egg:'2 eggs', vanilla:'1 tsp', baking_powder:'1 tsp', salt:'¼ tsp'},
+    butter:null, cream:false, coat:'powdered', dark:true, spread:0.8,
+    oven:350, minutes:11, refSize:30, target:190, brown:1.0, gluten:60,
+    steps:['Whisk cocoa, sugar + oil','Beat in eggs one at a time, then vanilla','Mix in flour, baking powder + salt',
+      'Scoop small balls + roll them in powdered sugar','Bake 350°F, 10–12 min — the cracks are the point'],
+  },
+  {
+    id:'snowball', cat:'cookies', name:'Snowball Cookies', method:'scoop', diff:1,
+    ing:{butter:227, powdered_sugar:60, vanilla:4.2, flour:281, salt:1.5},
+    show:{vanilla:'1 tsp', salt:'¼ tsp', butter:'227 g, softened'},
+    butter:'soft', cream:true, coat:'powdered', spread:0.2,
+    oven:350, minutes:13, refSize:30, target:195, brown:0.45, gluten:60,
+    steps:['Cream soft butter + powdered sugar','Mix in vanilla, flour + salt','Roll into small balls',
+      'Bake 350°F, 12–14 min — barely golden on the bottom','Roll in more powdered sugar'],
+  },
+  {
+    id:'pumpkin', cat:'breads', name:'Pumpkin Bread', method:'pan', pan:'loaf', diff:2,
+    ing:{pumpkin:245, sugar:200, oil:73, egg:100, water:59, flour:188, baking_soda:5.5, salt:3, cinnamon:2.6, ginger:0.9},
+    show:{egg:'2 eggs', baking_soda:'1 tsp', salt:'½ tsp', cinnamon:'1 tsp', ginger:'½ tsp'},
+    butter:null, cream:false,
+    oven:350, minutes:58, target:200, brown:1.25, gluten:25,
+    steps:['Whisk pumpkin, sugar, oil, eggs + water','Stir in flour, soda, salt + spices — just until combined',
+      'Grease a loaf pan','Pour in batter','Bake 350°F, 55–60 min, until a toothpick comes out clean'],
+  },
+  {
+    id:'cornbread', cat:'breads', name:'Cornbread', method:'pan', pan:'square', diff:1,
+    ing:{cornmeal:150, flour:125, sugar:50, baking_powder:12, salt:3, milk:240, oil:73, egg:50},
+    show:{baking_powder:'1 tbsp', salt:'½ tsp', egg:'1 egg'},
+    butter:null, cream:false,
+    oven:400, minutes:22, target:200, brown:1.3, gluten:20,
+    steps:['Whisk cornmeal, flour, sugar, baking powder + salt','Add milk, oil + egg — stir just until combined',
+      'Grease an 8 in square pan','Pour in batter','Bake 400°F, 20–25 min, golden on top'],
+  },
+  {
+    id:'honeyoat', cat:'breads', name:'Honey Oat Bread', method:'loaf', diff:3,
+    ing:{flour:375, oats:40, water:295, honey:63, yeast:7, salt:9, oil:27},
+    show:{yeast:'2¼ tsp', salt:'1½ tsp', water:'295 g, warm'},
+    butter:null, cream:false,
+    oven:375, minutes:35, target:195, brown:1.2, gluten:999,
+    steps:['Mix flour, oats, yeast, salt, warm water, honey + oil','Knead 8–10 min until smooth + stretchy',
+      'Shape into a greased loaf pan','Proof until doubled, ~1 in above the rim','Bake 375°F, 33–38 min, to 190–200°F inside'],
+  },
+  {
+    id:'chocpancakes', cat:'breakfast', name:'Chocolate Chip Pancakes', method:'griddle', diff:2,
+    ing:{flour:188, sugar:25, baking_powder:8, salt:3, milk:300, egg:50, butter:43, vanilla:4.2, chips:85},
+    show:{egg:'1 egg', baking_powder:'2 tsp', salt:'½ tsp', vanilla:'1 tsp', butter:'43 g, melted'},
+    butter:'melted', cream:false,
+    panTemp:370, target:198, brown:1.0, gluten:14, lumpy:true,
+    steps:['Whisk flour, sugar, baking powder + salt','Add milk, egg, melted butter + vanilla','Stir until JUST combined, fold in chips',
+      'Heat pan to medium, butter it','Pour ¼ cup per pancake','Flip when bubbles pop + edges look set','Cook 1–2 min more'],
+  },
+  {
+    id:'bananapancakes', cat:'breakfast', name:'Banana Pancakes', method:'griddle', diff:2,
+    ing:{banana:118, flour:125, sugar:12.5, baking_powder:8, salt:1.5, milk:180, egg:50, butter:28},
+    show:{banana:'1 ripe, mashed', egg:'1 egg', baking_powder:'2 tsp', salt:'¼ tsp', butter:'28 g, melted'},
+    butter:'melted', cream:false,
+    panTemp:350, target:198, brown:1.0, gluten:14, lumpy:true,
+    steps:['Mash the banana in the bowl','Whisk in milk, egg + melted butter','Stir in flour, sugar, baking powder + salt — lumps are fine',
+      'Heat pan to medium-low (bananas brown fast), butter it','Pour ¼ cup per pancake','Flip when bubbles pop','Cook 1–2 min more'],
+  },
+  {
+    id:'funfetti', cat:'cakes', name:'Funfetti Cake', method:'pan', pan:'round', diff:2,
+    ing:{butter:113, sugar:200, egg:100, vanilla:8.4, flour:188, baking_powder:8, salt:3, milk:180, sprinkles:55},
+    show:{egg:'2 eggs', vanilla:'2 tsp', baking_powder:'2 tsp', salt:'½ tsp', butter:'113 g, softened'},
+    butter:'soft', cream:true,
+    oven:350, minutes:30, target:205, brown:0.85, gluten:28,
+    steps:['Cream soft butter + sugar until pale + fluffy','Beat in eggs one at a time, then vanilla',
+      'Mix in flour, baking powder, salt + milk — just until smooth','Gently fold in the sprinkles','Grease or line a 9 in round pan',
+      'Pour in batter','Bake 350°F, 28–32 min, until a toothpick comes out clean'],
+  },
+  {
+    id:'funfetticookies', cat:'cookies', name:'Funfetti Cookies', method:'scoop', diff:1,
+    ing:{butter:113, sugar:150, egg:50, vanilla:8.4, flour:188, baking_powder:2, salt:1.5, sprinkles:55},
+    show:{egg:'1 egg', vanilla:'2 tsp', baking_powder:'½ tsp', salt:'¼ tsp', butter:'113 g, softened'},
+    butter:'soft', cream:true, spread:0.9,
+    oven:350, minutes:10, refSize:50, target:190, brown:0.6, gluten:60,
+    steps:['Cream soft butter + sugar','Beat in egg + vanilla','Mix in flour, baking powder + salt','Fold in sprinkles',
+      'Scoop 3 tbsp balls','Bake 350°F, 9–11 min — pull them while they’re still pale'],
+  },
+  {
+    id:'strawberry', cat:'cookies', name:'Strawberry Cake Mix Cookies', method:'scoop', diff:1,
+    ing:{cake_mix:432, egg:100, oil:73, white_chips:170},
+    show:{cake_mix:'1 box', egg:'2 eggs'},
+    butter:null, cream:false, spread:0.7,
+    oven:350, minutes:10, refSize:50, target:190, brown:0.4, gluten:60,
+    steps:['Stir the cake mix, eggs + oil into a thick dough','Fold in white chocolate chips','Scoop 3 tbsp balls',
+      'Bake 350°F, 9–11 min — pull them while still soft + pink'],
+  },
+  {
+    id:'pumpkinpie', cat:'cakes', name:'Pumpkin Pie', method:'pan', pan:'pie', diff:2,
+    ing:{sugar:150, cinnamon:2.6, salt:3, ginger:0.9, egg:100, pumpkin:425, evap_milk:354},
+    show:{cinnamon:'1 tsp', salt:'½ tsp', ginger:'½ tsp', egg:'2 eggs', evap_milk:'1 can'},
+    butter:null, cream:false,
+    oven:350, minutes:55, target:178, brown:0.9, gluten:999,
+    steps:['Whisk sugar, cinnamon, salt + ginger','Beat in the eggs, then the pumpkin','Slowly stir in the evaporated milk',
+      'Pour into the unbaked pie crust','Bake 350°F, 50–60 min, until a knife near the center comes out clean','Let it cool before slicing'],
+  },
+  {
+    id:'blossom', cat:'cookies', name:'Peanut Butter Blossoms', method:'scoop', diff:2,
+    ing:{butter:113, peanut_butter:192, sugar:67, brown_sugar:71, egg:50, milk:30, vanilla:4.2, flour:188, baking_soda:5.5, salt:3},
+    show:{egg:'1 egg', vanilla:'1 tsp', baking_soda:'1 tsp', salt:'½ tsp', butter:'113 g, softened'},
+    butter:'soft', cream:true, coat:'sugar', topping:'kiss', spread:0.5,
+    oven:375, minutes:9, refSize:30, target:192, brown:0.9, gluten:60,
+    steps:['Cream soft butter, peanut butter + both sugars','Beat in egg, milk + vanilla','Mix in flour, soda + salt',
+      'Roll into small balls, roll them in sugar','Bake 375°F, 8–10 min','Right away, press a chocolate kiss into the middle of each one'],
+  },
+  {
+    id:'thumbprint', cat:'cookies', name:'Jam Thumbprints', method:'scoop', diff:2,
+    ing:{butter:227, sugar:133, egg:50, vanilla:4.2, flour:281, salt:3},
+    show:{egg:'1 egg', vanilla:'1 tsp', salt:'½ tsp', butter:'227 g, softened'},
+    butter:'soft', cream:true, topping:'jam', spread:0.3,
+    oven:350, minutes:12, refSize:30, target:195, brown:0.5, gluten:60,
+    steps:['Cream soft butter + sugar','Beat in egg + vanilla','Mix in flour + salt','Roll into small balls, press a dent with your thumb',
+      'Bake 350°F, 11–13 min, barely golden','Fill each dent with jam'],
+  },
+  {
+    id:'molasses', cat:'cookies', name:'Soft Molasses Cookies', method:'scoop', diff:2,
+    ing:{butter:170, sugar:200, molasses:82, egg:50, flour:250, baking_soda:11, cinnamon:2.6, ginger:1.8, salt:3},
+    show:{egg:'1 egg', baking_soda:'2 tsp', cinnamon:'1 tsp', ginger:'1 tsp', salt:'½ tsp', butter:'170 g, softened'},
+    butter:'soft', cream:true, coat:'sugar', spread:1.1,
+    oven:375, minutes:9, refSize:30, target:190, brown:1.0, gluten:60,
+    steps:['Cream soft butter + sugar','Beat in molasses + egg','Mix in flour, soda, spices + salt','Roll into small balls, roll them in sugar',
+      'Bake 375°F, 8–10 min — crackly on top, soft inside'],
   },
 ];
 
@@ -151,12 +316,12 @@ const RECIPES = [
 function groupsOf(g){
   const v = id => g[id]||0;
   return {
-    flour: v('flour') + v('cocoa')*0.6,
-    fat:   v('butter') + v('oil'),
-    sugar: v('sugar') + v('brown_sugar') + v('molasses')*0.75,
+    flour: v('flour') + v('cocoa')*0.6 + v('oats')*0.5 + v('cornmeal') + v('peanut_butter')*0.2 + v('cake_mix')*0.45,
+    fat:   v('butter') + v('oil') + v('peanut_butter')*0.5,
+    sugar: v('sugar') + v('brown_sugar') + v('molasses')*0.75 + v('powdered_sugar') + v('honey')*0.8 + v('cake_mix')*0.45,
     egg:   v('egg'),
-    liquid:v('milk') + v('water') + v('molasses')*0.25 + v('banana')*0.6,
-    leaven:v('baking_soda')*4 + v('baking_powder'),
+    liquid:v('milk') + v('water') + v('molasses')*0.25 + v('banana')*0.6 + v('honey')*0.2 + v('pumpkin')*0.85 + v('evap_milk')*0.9,
+    leaven:v('baking_soda')*4 + v('baking_powder') + v('cream_of_tartar')*0.5 + v('cake_mix')*0.012,
     salt:  v('salt'),
     yeast: v('yeast'),
     cocoa: v('cocoa'),
@@ -164,10 +329,17 @@ function groupsOf(g){
     chips: v('chips'),
     vanilla: v('vanilla'),
     banana: v('banana'),
+    pb: v('peanut_butter'),
+    oats: v('oats'),
+    pumpkin: v('pumpkin'),
+    cornmeal: v('cornmeal'),
+    sprinkles: v('sprinkles'),
+    wchips: v('white_chips'),
+    mix: v('cake_mix'),
   };
 }
 
-const GROUP_TOL = {fat:.13, sugar:.16, egg:.25, liquid:.12, leaven:.35, salt:.45, yeast:.35, cocoa:.25, spice:.5, chips:.5, vanilla:.8, banana:.3};
+const GROUP_TOL = {fat:.13, sugar:.16, egg:.25, liquid:.12, leaven:.35, salt:.45, yeast:.35, cocoa:.25, spice:.5, chips:.5, vanilla:.8, banana:.3, pb:.3, oats:.35, pumpkin:.3, cornmeal:.3, sprinkles:.6, wchips:.5, mix:.2};
 
 // short notes for ratio problems  [too much, too little, missing]
 const GROUP_NOTES = {
@@ -183,7 +355,14 @@ const GROUP_NOTES = {
   spice: ['Spice overload — mouth on fire','Needed more spice','Where are the spices?'],
   chips: ['Chip overload (honestly valid)','Kinda stingy with the chips','Chocolate chip cookies… with no chips'],
   vanilla:['Very vanilla-y','A little plain','Forgot the vanilla — a little plain'],
-  banana:['Banana overload — gummy','Not banana-y enough','Banana bread… with no bananas'],
+  banana:['Banana overload — gummy','Not banana-y enough','Forgot the bananas'],
+  pb:['So much peanut butter — crumbly','Not peanut-buttery enough','Peanut butter cookies… no peanut butter'],
+  oats:['Oat overload — dry','Needed more oats','Forgot the oats'],
+  pumpkin:['Too much pumpkin — gummy middle','Not pumpkin-y enough','Pumpkin bread with no pumpkin??'],
+  cornmeal:['Too much cornmeal — gritty','Needed more cornmeal','Cornbread with no corn'],
+  sprinkles:['SO many sprinkles (valid)','Needed more sprinkles','Funfetti… with no fetti'],
+  wchips:['White chip overload (valid)','Kinda stingy with the chips','Forgot the white chocolate chips'],
+  mix:['Too much cake mix','Not enough cake mix','Forgot the cake mix?!'],
 };
 
 const METHOD_LABEL = {scoop:'Scooped Cookies', cutout:'Cutout Cookies', pan:'Pan Bake', griddle:'Pancakes', loaf:'Bread Loaf'};
@@ -202,3 +381,6 @@ const ICING = ['#ffffff','#e8679a','#7a1f2e','#d6303a','#2e8b57','#2b1d22','#7fc
 // US measuring cups / butter measures (cups)
 const US_CUPS = [{label:'1 tbsp', c:1/16}, {label:'¼ cup', c:.25}, {label:'⅓ cup', c:1/3}, {label:'½ cup', c:.5}, {label:'1 cup', c:1}];
 const US_BUTTER = [{label:'1 tbsp', c:1/16}, {label:'½ stick', c:.25}, {label:'1 stick', c:.5}];
+
+const CATS = [['all','All'],['xmas','Christmas'],['cookies','Cookies'],['cakes','Cakes + Pies'],['breads','Breads'],['breakfast','Breakfast']];
+['ginger','sugar','shortbread','snowball','crinkle','snicker','blossom','thumbprint','molasses','pumpkinpie'].forEach(id => { const r = RECIPES.find(x => x.id === id); if (r) r.xmas = true; });

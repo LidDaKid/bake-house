@@ -132,3 +132,6 @@ button{font-family:inherit;cursor:pointer;border:none}
   #readouts{min-width:150px}
   .title-card h1{font-size:44px}
 }
+
+#recipeCats{margin:0 0 12px}
+#recipeGrid{max-height:calc(100vh - 230px);overflow:auto;padding:4px}

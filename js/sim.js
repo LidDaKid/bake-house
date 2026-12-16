@@ -9,12 +9,14 @@ const SIM = (() => {
   function composition(grams, base) {
     const A = groupsOf(grams), T = groupsOf(base.ing);
     const out = {};
+    const tot = g => Object.values(g).reduce((a, b) => a + b, 0);
+    const useF = T.flour > 0, nT = useF ? T.flour : tot(base.ing), nA = useF ? A.flour : tot(grams);
     for (const k in A) {
       if (k === 'flour') continue;
-      const ta = T.flour ? T[k] / T.flour : T[k], aa = A.flour ? A[k] / A.flour : (A[k] ? 99 : 0);
+      const ta = T[k] / nT, aa = nA ? A[k] / nA : (A[k] ? 99 : 0);
       out[k] = ta > 0 ? aa / ta : (aa > 0 ? 2 : 1);
     }
-    out.flour = A.flour > 0 ? 1 : 0;
+    out.flour = useF ? (A.flour > 0 ? 1 : 0) : 1;
     return out;
   }
 
@@ -24,6 +26,7 @@ const SIM = (() => {
   // browning as a multiplier on the dough color, so dark doughs only ever get darker
   const REF = C('#efdcb6');
   const FACT = STOPS.map(([b, c]) => [b, c ? new THREE.Color(Math.min(1, c.r / REF.r), Math.min(1, c.g / REF.g), Math.min(1, c.b / REF.b)) : new THREE.Color(1, 1, 1)]);
+  const COAT_P = new THREE.Color('#f7f4ef'), COAT_C = new THREE.Color('#b07a48');
   function bakedColor(base, B, dark) {
     const c = base.clone();
     if (dark) { // chocolate stuff only shows burning
@@ -146,10 +149,10 @@ const SIM = (() => {
   function makeCookie(mass, dough, idx) {
     const vol = mass / 1.15; // cm3
     const r0 = Math.cbrt(vol * 3 / (4 * Math.PI)) / 100; // m
-    const mat = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .78, bumpMap: dough.bump, bumpScale: 0.003, vertexColors: true});
+    const mat = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .78, bumpMap: dough.bump, bumpScale: 0.003, vertexColors: true, map: dough.confetti || null});
     const m = new THREE.Mesh(cookieGeo(idx), mat); m.castShadow = m.receiveShadow = true;
     if (dough.chips) {
-      const cm = new THREE.MeshStandardMaterial({color: 0x2a170c, roughness: .4});
+      const cm = new THREE.MeshStandardMaterial({color: dough.chipColor || 0x2a170c, roughness: .4});
       const n = Math.round(6 + dough.chips * 8);
       for (let i = 0; i < n; i++) {
         const a = Math.random() * Math.PI * 2, e = 0.2 + Math.random() * 1.1;
@@ -189,7 +192,7 @@ const SIM = (() => {
       const rx = u.shape === 'round' ? Math.hypot(x, z) / u.size : Math.max(Math.abs(x) / ((u.shape === 'loaf' ? u.w : u.size) / 2), Math.abs(z) / ((u.shape === 'loaf' ? u.d : u.size) / 2));
       prof[i] = Math.max(0, 1 - rx * rx);
     } else prof[i] = -1; }
-    const mat = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: dough.dark ? .35 : .7, bumpMap: dough.bump, bumpScale: 0.002});
+    const mat = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: dough.dark ? .35 : .7, bumpMap: dough.bump, bumpScale: 0.002, map: dough.confetti || null});
     const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true;
     m.userData.prof = prof; m.userData.y0 = Float32Array.from({length: p.count}, (_, i) => p.getY(i));
     const it = baseItem({kind: 'pan', mesh: m, depth: depthCm, h: depthCm / 100, dome: 0, rise: 0, base: dough.color.clone()});
@@ -230,6 +233,9 @@ const SIM = (() => {
       it.mesh.position.y = it.r0 * b * 0.38;
       it.mesh.material.color.copy(bakedColor(it.base, it.B, dark));
       it.mesh.material.bumpScale = 0.003 + s * 0.004;
+      if (it.coat === 'powdered') it.mesh.material.color.lerp(COAT_P, 0.55 - s * 0.15);
+      else if (it.coat === 'cinsugar') it.mesh.material.color.lerp(COAT_C, 0.3);
+      else if (it.coat === 'sugar') { it.mesh.material.color.lerp(COAT_P, 0.14); it.mesh.material.roughness = .45; }
     } else if (it.kind === 'cutout') {
       const s = clamp((it.maxTi - 92) / 80, 0, 1);
       const sp = 1 + it.spreadMax * 0.12 * s, pu = 1 + it.puff * s;
@@ -243,6 +249,7 @@ const SIM = (() => {
       if (it.sunk) { h *= 0.82; dome = -it.h * 0.25; }
       setPanShape(it, h, dome);
       it.mesh.material.color.copy(bakedColor(it.base, it.B, dark));
+      if (it.crust) it.crust.color.copy(bakedColor(it.crustBase, it.B * 1.35, false));
     } else if (it.kind === 'loaf') {
       const s = clamp((it.maxTi - 100) / 80, 0, 1);
       const spring = 1 + it.springMax * s;
@@ -287,22 +294,24 @@ const SIM = (() => {
     // ---- recipe / ratios ----
     let pen = 0;
     const A = groupsOf(ctx.grams), T = groupsOf(R.ing);
-    if (A.flour <= 0.5) { bad('No flour… that’s soup'); pen += 1; }
+    const useF = T.flour > 0, sumG = g => Object.values(g).reduce((a, b) => a + b, 0);
+    const nT = useF ? T.flour : sumG(R.ing), nA = useF ? A.flour : sumG(ctx.grams);
+    if ((useF && A.flour <= 0.5) || nA <= 0) { bad('No flour… that’s soup'); pen += 1; }
     else {
       const ratios = {};
       for (const g in GROUP_TOL) {
-        const ta = T[g] / T.flour, aa = A[g] / A.flour;
+        const ta = T[g] / nT, aa = A[g] / Math.max(nA, 1e-6);
         ratios[g] = {ta, aa, dev: ta > 0 && aa > 0 ? Math.log(aa / ta) : null};
       }
       // common-mode shift = flour error
       const major = ['fat', 'sugar', 'egg', 'liquid'].map(g => ratios[g].dev).filter(d => d !== null).sort((a, b) => a - b);
       let flourDev = 0;
-      if (major.length >= 2) { const med = major[Math.floor(major.length / 2)];
+      if (useF && major.length >= 2) { const med = major[Math.floor(major.length / 2)];
         const same = major.filter(d => Math.sign(d) === Math.sign(med) && Math.abs(d) > 0.1).length;
         if (Math.abs(med) > 0.14 && same >= Math.ceil(major.length * 0.6)) flourDev = -med; }
       if (flourDev > 0.14) { bad(GROUP_NOTES.flour[0]); pen += Math.min(.35, (flourDev - .1) * .9); }
       if (flourDev < -0.14) { bad(GROUP_NOTES.flour[1]); pen += Math.min(.35, (-flourDev - .1) * .9); }
-      const flavor = {cocoa: 1, spice: 1, chips: 1, vanilla: 1, banana: 1};
+      const flavor = {cocoa: 1, spice: 1, chips: 1, vanilla: 1, banana: 1, pb: 1, oats: 1, pumpkin: 1, cornmeal: 1, sprinkles: 1, wchips: 1};
       const STRUCT_W = {fat: 1, sugar: .9, egg: .8, liquid: 1, leaven: .8, salt: .5, yeast: 1};
       for (const g in GROUP_TOL) {
         const {ta, aa} = ratios[g]; let dev = ratios[g].dev;
@@ -364,6 +373,9 @@ const SIM = (() => {
     if (tq.fused) { bad('Cookies spread into each other'); tp += .08; }
     if (tq.notPreheated) { bad('Oven wasn’t preheated'); tp += .1; }
     if (tq.torn) { bad('Dough stuck to the counter'); tp += Math.min(.15, tq.torn * .04); }
+    if (R.coat && !free) { const n = ctx.items.filter(i => i.coat === R.coat).length;
+      if (!n) { bad(R.coat === 'powdered' ? 'Forgot to roll them in powdered sugar' : 'Forgot the cinnamon sugar coating'); tp += .07; } }
+    if (R.topping && !tq.topped) { bad(R.topping === 'kiss' ? 'Forgot the chocolate kisses!' : 'Forgot the jam'); tp += .1; }
     if (ctx.method === 'cutout' && !tq.chilled) { bad('Didn’t chill the dough — shapes spread'); tp += .08; }
     if (tq.rerolls > 2) { bad('Rerolled the scraps a lot — a bit tough'); tp += .05; }
     if (ctx.method === 'cutout') {
