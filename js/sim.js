@@ -243,6 +243,20 @@ const SIM = (() => {
       overT: 0, maxTi: ROOM, base: dough.color.clone(), bb: 1, kf: 1, target: 198};
   }
 
+  function makeToast(dough, mass) {
+    const g = new THREE.BoxGeometry(0.095, 0.016, 0.1, 6, 1, 6);
+    const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i); if (z < -0.03) { const k = (-0.03 - z) / 0.02; p.setX(i, p.getX(i) * (1 - 0.2 * k * k)); } }
+    g.computeVertexNormals();
+    g.groups.forEach((gr, i) => gr.materialIndex = i === 2 ? 1 : i === 3 ? 2 : 0);
+    const top = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .75, map: TX.crumb()});
+    const bot = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .75, map: TX.crumb()});
+    const side = new THREE.MeshStandardMaterial({color: 0x9c6630, roughness: .8});
+    const m = new THREE.Mesh(g, [side, top, bot]); m.castShadow = m.receiveShadow = true;
+    const bub = new THREE.Group(); m.add(bub); m.userData.bub = bub;
+    return {kind: 'pancake', pancake: true, toast: true, mesh: m, r: 0.055, mass, Ti: ROOM, side: [0, 0], cookT: [0, 0], down: 0, flips: 0,
+      overT: 0, maxTi: ROOM, base: dough.color.clone(), bb: 1, kf: 1, puff: 0, target: 160};
+  }
+
   // ---------- visuals per tick ----------
   function visual(it, comp, dark) {
     if (it.kind === 'cookie') {
@@ -274,6 +288,8 @@ const SIM = (() => {
       if (it.over) it.mesh.scale.set(1 + 0.18 * s, 1, 1 + 0.18 * s);
       it.mesh.material.color.copy(bakedColor(it.base, it.B, dark));
       if (it.crust) it.crust.color.copy(bakedColor(it.crustBase, it.B * 1.35, false));
+      if (it.topCrustMat) it.topCrustMat.color.copy(bakedColor(it.crustBase, it.B * 1.5, false));
+      if (it.cracked && !it.crackApplied) { it.crackApplied = true; it.mesh.material.map = TX.cracks(); it.mesh.material.needsUpdate = true; }
     } else if (it.kind === 'loaf') {
       const s = clamp((it.maxTi - 100) / 80, 0, 1);
       const spring = 1 + it.springMax * s;
@@ -285,7 +301,7 @@ const SIM = (() => {
       const upSide = 1 - it.down;
       m.material[1].color.copy(bakedColor(it.base, it.side[upSide], false));
       m.material[2].color.copy(bakedColor(it.base, it.side[it.down], false));
-      m.material[0].color.copy(bakedColor(it.base, Math.max(it.side[0], it.side[1]) * 0.5, false));
+      m.material[0].color.copy(it.toast ? new THREE.Color('#9c6630') : bakedColor(it.base, Math.max(it.side[0], it.side[1]) * 0.5, false));
       [[1, upSide], [2, it.down]].forEach(([mi, sd]) => { const want = it.side[sd] > 0.25 ? TX.pancakeLace() : null;
         if (m.material[mi].map !== want) { m.material[mi].map = want; m.material[mi].needsUpdate = true; } });
       const bubT = it.flips === 0 ? clamp((it.Ti - 120) / 50, 0, 1) : 0;
@@ -345,7 +361,7 @@ const SIM = (() => {
         if (Math.abs(med) > 0.14 && same >= Math.ceil(major.length * 0.6)) flourDev = -med; }
       if (flourDev > 0.14) { bad(GROUP_NOTES.flour[0]); pen += Math.min(.35, (flourDev - .1) * .9); }
       if (flourDev < -0.14) { bad(GROUP_NOTES.flour[1]); pen += Math.min(.35, (-flourDev - .1) * .9); }
-      const flavor = {cocoa: 1, spice: 1, chips: 1, vanilla: 1, banana: 1, pb: 1, oats: 1, pumpkin: 1, cornmeal: 1, sprinkles: 1, wchips: 1, berries: 1, redcolor: 1, gel: 1};
+      const flavor = {cocoa: 1, spice: 1, chips: 1, vanilla: 1, banana: 1, pb: 1, oats: 1, pumpkin: 1, cornmeal: 1, sprinkles: 1, wchips: 1, berries: 1, redcolor: 1, gel: 1, fruit: 1, citrus: 1, poppy: 1};
       const STRUCT_W = {fat: 1, sugar: .9, egg: .8, liquid: 1, leaven: .8, salt: .5, yeast: 1};
       for (const g in GROUP_TOL) {
         const {ta, aa} = ratios[g]; let dev = ratios[g].dev;
@@ -396,7 +412,7 @@ const SIM = (() => {
         else if (tq.gluten > R.gluten * 1.6) { bad('Overmixed — flat, rubbery pancakes'); tp += .2; }
         else good('Lumpy batter = fluffy pancakes');
       } else {
-        if (tq.finalMix < 0.72) { bad('Streaks of unmixed flour'); tp += .2; }
+        if (tq.finalMix < 0.72) { bad(ctx.grams.flour ? 'Streaks of unmixed flour' : 'Not mixed enough'); tp += .2; }
         else if (tq.finalMix < 0.85) { bad('Not fully mixed'); tp += .07; }
         if (tq.gluten > R.gluten * 1.7) { bad('Overmixed — tough'); tp += .18; }
         else if (tq.gluten > R.gluten * 1.25) { bad('A little overmixed'); tp += .07; }
@@ -409,7 +425,10 @@ const SIM = (() => {
     if (tq.torn) { bad('Dough stuck to the counter'); tp += Math.min(.15, tq.torn * .04); }
     if (R.coat && !free) { const n = ctx.items.filter(i => i.coat === R.coat).length;
       if (!n) { bad(R.coat === 'powdered' ? 'Forgot to roll them in powdered sugar' : 'Forgot the cinnamon sugar coating'); tp += .07; } }
-    if (R.topping && !tq.topped) { bad(R.topping === 'kiss' ? 'Forgot the chocolate kisses!' : R.topping === 'frost' ? 'Naked cupcakes — forgot the frosting' : 'Forgot the jam'); tp += .1; }
+    if (R.topping && !tq.topped) { bad(R.topping === 'kiss' ? 'Forgot the chocolate kisses!' : R.topping === 'frost' ? 'Naked cupcakes — forgot the frosting' : R.topping === 'jam' ? 'Forgot the jam' : 'Forgot the topping'); tp += .1; }
+    if (R.topCrust && !tq.topCrust) { bad('No top crust — a naked apple pie'); tp += .1; }
+    if (R.crust === 'graham' && !tq.crustPressed) { bad('Forgot the graham crust'); tp += .15; }
+    if (R.cheesecake) { if (tq.cracked) { bad('Cracked down the middle'); tp += .1; } else good('Smooth, no cracks'); if (tq.waterBath) good('Water bath — creamy'); if (tq.overbeat) { bad('Overbeaten — too much air'); tp += .06; } }
     if (R.topping === 'frost' && tq.topped) good(tq.sprinkled ? 'Frosted + sprinkled' : 'Frosted');
     if (tq.overfill) { bad(tq.overfill + ' overflowed — filled too full'); tp += Math.min(.12, tq.overfill * .02); }
     if (tq.underfill) { bad(tq.underfill + ' tiny ones — not filled enough'); tp += Math.min(.08, tq.underfill * .015); }
@@ -463,6 +482,10 @@ const SIM = (() => {
         const cs = [it.side[0], it.side[1]].map(x => colorScore(x / R.brown));
         color += (cs[0] + cs[1]) / 2;
         [it.side[0], it.side[1]].forEach(x => { const r = x / R.brown; if (r < .45) pale++; else if (r > 2.8) burnt++; else if (r > 1.6) dark++; });
+      } else if (R.molten) {
+        const d = it.maxTi - it.target;
+        if (d < -25) { raw++; b = 0.1; } else if (d < -10) { b = 0.75; } else if (d <= 15) { b = 1; perfect++; } else if (d <= 30) { over++; b = 0.5; } else { wayOver++; b = 0.2; }
+        const r = it.B / R.brown; color += r > 2.4 ? 0.1 : r > 1.8 ? 0.5 : 1;
       } else {
         const d = it.maxTi - it.target, mins = R.minutes || 10, o = it.overT / mins;
         if (d < -45) { raw++; b = 0.05; }
@@ -489,7 +512,8 @@ const SIM = (() => {
     if (!R.dark) { if (pale) bad(pale / n / (items[0] && items[0].pancake ? 2 : 1) >= .5 ? 'Pale — needed more color' : 'Some pale spots'); }
     if (burnt) bad(burnt / n >= .5 ? 'Burnt' : 'Some got burnt');
     else if (dark) bad(dark / n >= .5 ? 'Pretty dark' : 'A few too dark');
-    if (perfect / n > 0.8) good('Baked perfectly');
+    if (perfect / n > 0.8) good(R.molten ? 'Molten, oozy center!' : 'Baked perfectly');
+    if (R.molten && (over + wayOver) / n >= .5) bad('No lava — it baked all the way through');
     if (!pale && !dark && !burnt && color > .9 && !R.dark) good('Gorgeous color');
     if (ctx.decorated) good('Decorated');
 
@@ -497,11 +521,54 @@ const SIM = (() => {
     const stars = clamp(Math.round(overall * 5 * 2) / 2 - (overall < .3 ? .5 : 0), 0, 5);
     return {stars, overall, scores: {Recipe: recipeScore, Technique: techScore, Bake: bake, Color: color}, notes};
   }
+  function judgeMeal(ctx) {
+    const notes = [], good = t => notes.push({t, good: true}), bad = t => notes.push({t, good: false});
+    const R = ctx.recipe, G = ctx.grams, Mm = ctx.meal, P = Mm.pot, Q = Mm.pan;
+    let pen = 0;
+    for (const id in R.ing) {
+      const want = R.ing[id], got = G[id] || 0, minor = ['salt', 'pepper', 'basil'].includes(id);
+      if (!got) { bad('Forgot the ' + ING[id].name.toLowerCase()); pen += minor ? .05 : .2; continue; }
+      const dev = Math.log(got / want), tol = ING[id].measure === 'spoon' ? .75 : ING[id].measure === 'count' ? .45 : .3;
+      if (Math.abs(dev) > tol) { bad((dev > 0 ? 'Too much ' : 'Not enough ') + ING[id].name.toLowerCase()); pen += Math.min(.15, (Math.abs(dev) - tol) * .4) * (minor ? .5 : 1); }
+    }
+    for (const id in G) if (!(id in R.ing) && G[id] > 5 && id !== 'pasta_water') { bad('Random ' + ING[id].name.toLowerCase() + ' in there??'); pen += .08; }
+    if (!P.added) { bad('No pasta?!'); pen += .5; }
+    else if (P.type !== R.pasta) { bad(PASTAS[P.type].name + ' instead of ' + PASTAS[R.pasta].name.toLowerCase() + ' — still good'); pen += .04; }
+    const recipeScore = clamp(1 - pen, 0, 1);
+    if (recipeScore > .95) good('Measured like a pro');
+    let tp = 0;
+    if (P.gummy) { bad('Pasta went in before the water boiled — gummy'); tp += .12; }
+    const wait = Mm.tossAt && P.drainAt ? (Mm.tossAt - P.drainAt) / 60 : 0;
+    if (wait > 4) { bad('Drained pasta sat too long — clumpy'); tp += .1; }
+    if (R.ing.garlic) { if (Q.garlic < .2) { bad('Raw garlic bite'); tp += .05; } else if (Q.garlic > 2.6) { bad('Burnt garlic — bitter'); tp += .2; } else good('Garlic golden + fragrant'); }
+    if (Q.grainy) { bad('Cheese got grainy — heat was too high'); tp += .15; }
+    if (Q.butterBurn > 1.5) { bad('Butter burned'); tp += .08; }
+    if (R.sauce === 'roux' && Q.rouxAtMilk !== null && Q.rouxAtMilk < .5) { bad('Didn’t cook the flour first — pasty'); tp += .08; }
+    if (R.sauce === 'tomato' && Q.simmer < 8) { bad('Sauce barely simmered — tastes raw'); tp += .1; }
+    const th = ctx.thick;
+    if (th < .45) { bad('Sauce is thin + watery'); tp += .12; } else if (th < .7) { bad('Sauce a little thin'); tp += .05; }
+    else if (th > 1.8) { bad('Sauce is gloopy'); tp += .12; } else if (th > 1.4) { bad('Sauce a little thick'); tp += .05; } else good('Sauce coats the pasta perfectly');
+    if ((G.pasta_water || 0) > 0 && !R.ing.pasta_water) good('Used the pasta water trick');
+    if (!Mm.tossed) { bad('Never tossed it together'); tp += .1; }
+    const techScore = clamp(1 - tp, 0, 1);
+    let cook = 0;
+    if (P.added) { const r = P.cook / PASTAS[P.type].min;
+      if (r < .6) { bad('Crunchy, raw pasta'); cook = .15; } else if (r < .85) { bad('Pasta a little too firm'); cook = .6; } else if (r < .95) cook = .9;
+      else if (r <= 1.12) { cook = 1; good('Perfectly al dente'); } else if (r <= 1.3) { bad('Pasta a bit soft'); cook = .7; } else { bad('Mushy pasta'); cook = .3; } }
+    let fp = 0;
+    if (P.added && !P.salted) { bad('Didn’t salt the pasta water — bland'); fp += .2; }
+    if (Q.garlic > 2.6) fp += .25;
+    if (R.sauce === 'tomato' && Q.simmer < 8) fp += .15;
+    const flavor = clamp(1 - fp, 0, 1);
+    if (flavor > .95 && P.added) good('Seasoned right');
+    const overall = recipeScore * .25 + techScore * .25 + cook * .3 + flavor * .2;
+    return {stars: clamp(Math.round(overall * 10) / 2, 0, 5), overall, scores: {Recipe: recipeScore, Technique: techScore, Pasta: cook, Flavor: flavor}, notes};
+  }
   function colorScore(r) {
     if (r < .3) return .15; if (r < .45) return .4; if (r < .75) return .75;
     if (r <= 1.35) return 1; if (r < 1.9) return .65; if (r < 2.8) return .3; return .05;
   }
 
   return {composition, bakedColor, calibrate, update, updatePancake, makeCookie, makeCutout, makePanFill, makePancake, makeLoaf,
-    visual, judge, cutterInfo, setPanShape, ROOM, clamp, lerp};
+    visual, judge, judgeMeal, makeToast, cutterInfo, setPanShape, ROOM, clamp, lerp};
 })();

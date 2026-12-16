@@ -226,6 +226,24 @@ const TX = (() => {
     _crumb = tex(c); _crumb.wrapS = _crumb.wrapT = THREE.RepeatWrapping; return _crumb;
   }
 
+  // ---- cheesecake cracks ----
+  let _cr = null;
+  function cracks() {
+    if (_cr) return _cr;
+    const S = 256, c = cv(S, S), g = c.getContext('2d'); g.drawImage(mottle().image, 0, 0);
+    g.strokeStyle = 'rgba(120,85,50,.75)'; g.lineWidth = 2.2; g.lineCap = 'round';
+    for (let k = 0; k < 4; k++) { g.beginPath(); let x = 128, y = 128, a = k * 1.7 + Math.random(); g.moveTo(x, y);
+      for (let i = 0; i < 9; i++) { a += (Math.random() - .5) * .9; x += Math.cos(a) * 13; y += Math.sin(a) * 13; g.lineTo(x, y); } g.stroke(); }
+    _cr = tex(c); return _cr;
+  }
+  // ---- pie top crust with vent slits ----
+  function slits() {
+    const S = 256, c = cv(S, S), g = c.getContext('2d'); g.drawImage(mottle().image, 0, 0);
+    g.fillStyle = 'rgba(90,50,25,.85)';
+    for (let i = 0; i < 5; i++) { g.save(); g.translate(128, 128); g.rotate(i * Math.PI * 2 / 5); g.beginPath(); g.ellipse(0, -48, 4, 22, 0, 0, 7); g.fill(); g.restore(); }
+    return tex(c);
+  }
+
   // ---- pastel unicorn swirl ----
   let _uni = null;
   function pastelSwirl() {
@@ -243,5 +261,5 @@ const TX = (() => {
   // ---- canvas for cookie decoration top ----
   function blank(w, h, col) { const c = cv(w, h), g = c.getContext('2d'); g.fillStyle = col; g.fillRect(0, 0, w, h); return c; }
 
-  return { crumb, pastelSwirl, mottle, pancakeLace, spots, fbm, vn, cv, tex, woodFloor, marble, tiles, wall, paint, lumps, speckle, parchment, towel, label, nightSky, blank, hex };
+  return { cracks, slits, crumb, pastelSwirl, mottle, pancakeLace, spots, fbm, vn, cv, tex, woodFloor, marble, tiles, wall, paint, lumps, speckle, parchment, towel, label, nightSky, blank, hex };
 })();

@@ -99,6 +99,16 @@ const SFX = (() => {
     if (sizzleLoop) { if (v <= 0.01) { sizzleLoop.stop(); sizzleLoop = null; } else sizzleLoop.level(Math.min(.5, v)); }
   }
 
+  let boilLoop = null;
+  function boil(v) {
+    if (v > 0.01 && !boilLoop && !muted) {
+      boilLoop = loop((A, out) => { const s = noiseSrc(), f = A.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 500; f.Q.value = .8;
+        const lfo = A.createOscillator(), lg = A.createGain(); lfo.type = 'sawtooth'; lfo.frequency.value = 9; lg.gain.value = .5;
+        const am = A.createGain(); am.gain.value = .5; lfo.connect(lg).connect(am.gain); lfo.start();
+        s.connect(f).connect(am).connect(out); s.start(); return [s, lfo]; });
+    }
+    if (boilLoop) { if (v <= 0.01) { boilLoop.stop(); boilLoop = null; } else boilLoop.level(Math.min(.45, v)); }
+  }
   let rollLoop = null;
   function rolling(on) {
     if (on && !rollLoop && !muted) {
@@ -110,10 +120,10 @@ const SFX = (() => {
   return {
     get muted() { return muted; },
     setMuted(m) { muted = m; try { localStorage.setItem('bakehouse-mute', m ? '1' : '0'); } catch (e) {}
-      if (master) master.gain.value = m ? 0 : 0.45; if (m) { pourStop(); mixer(false); sizzle(0); rolling(false); } },
+      if (master) master.gain.value = m ? 0 : 0.45; if (m) { pourStop(); mixer(false); sizzle(0); rolling(false); boil(0); } },
     unlock() { try { ctx(); } catch (e) {} },
     click() { tone({freq: 1100, type: 'triangle', peak: .05, d: .03}); },
-    pourStart, pourStop, mixer, sizzle, rolling,
+    pourStart, pourStop, mixer, sizzle, rolling, boil,
     sprinkle() { for (let i = 0; i < 3; i++) burst({type: 'highpass', freq: 4000, peak: .12, d: .04, delay: i * .035}); },
     dump(liquid) {
       if (liquid) { burst({type: 'bandpass', freq: 700, q: 2, peak: .35, a: .02, d: .35, sweep: 300}); tone({freq: 300, slide: 120, peak: .08, d: .15, delay: .05}); }

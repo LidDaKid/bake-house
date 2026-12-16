@@ -26,6 +26,29 @@ const ING = {
   pumpkin:      {name:'Pumpkin',        color:'#d0741c', measure:'pour', gpc:245, rate:20, kind:'fruit'},
   cornmeal:     {name:'Cornmeal',       color:'#efc64e', measure:'pour', gpc:150, rate:40, kind:'grain'},
   banana:       {name:'Bananas',        color:'#e6d08e', measure:'count', each:118, kind:'fruit', unit:'banana'},
+  apple:        {name:'Apples',         color:'#f2e6b8', measure:'count', each:180, kind:'fruit', unit:'apple', addLabel:'Peel + chop an apple'},
+  lemon:        {name:'Lemons',         color:'#f6e27a', measure:'count', each:45, kind:'citrus', unit:'lemon', addLabel:'Juice + zest a lemon', liquid:true},
+  lime:         {name:'Limes',          color:'#b8d86a', measure:'count', each:30, kind:'citrus', unit:'lime', addLabel:'Juice a lime', liquid:true},
+  poppy:        {name:'Poppy Seeds',    color:'#2a2a35', measure:'spoon', gpt:3, kind:'seed'},
+  strawberries: {name:'Strawberries',   color:'#d6303a', measure:'pour', gpc:150, rate:30, kind:'fruit'},
+  condensed_milk:{name:'Condensed Milk',color:'#f2dfae', measure:'count', each:397, kind:'liquid', liquid:true, unit:'can', addLabel:'Pour in the can'},
+  cream_cheese: {name:'Cream Cheese',   color:'#f8f3e8', measure:'count', each:226, kind:'dairy', unit:'block', addLabel:'Add a block'},
+  sour_cream:   {name:'Sour Cream',     color:'#f7f4ec', measure:'pour', gpc:230, rate:25, kind:'dairy'},
+  egg_whites:   {name:'Egg Whites',     color:'#f4f1e6', measure:'count', each:33, kind:'egg', unit:'white', addLabel:'Add an egg white', liquid:true},
+  almond_flour: {name:'Almond Flour',   color:'#efe3c8', measure:'pour', gpc:96, rate:35, kind:'flour'},
+  garlic:       {name:'Garlic',         color:'#f3ead2', measure:'count', each:5, kind:'savory', unit:'clove', addLabel:'Mince + add a clove'},
+  heavy_cream:  {name:'Heavy Cream',    color:'#f6efe0', measure:'pour', gpc:240, rate:34, kind:'liquid', liquid:true},
+  parmesan:     {name:'Parmesan',       color:'#efe0b0', measure:'pour', gpc:100, rate:30, kind:'cheese'},
+  cheddar:      {name:'Cheddar',        color:'#f0a32a', measure:'pour', gpc:113, rate:30, kind:'cheese'},
+  crushed_tomatoes:{name:'Crushed Tomatoes', color:'#a8261a', measure:'count', each:411, kind:'liquid', liquid:true, unit:'can', addLabel:'Pour in the can'},
+  basil:        {name:'Basil',          color:'#3c8a3a', measure:'count', each:0.5, kind:'herb', unit:'leaf', addLabel:'Tear in a leaf'},
+  pepper:       {name:'Black Pepper',   color:'#2b2420', measure:'spoon', gpt:2.3, kind:'spice'},
+  olive_oil:    {name:'Olive Oil',      color:'#c9b23a', measure:'pour', gpc:216, rate:30, kind:'fat', liquid:true},
+  pasta_water:  {name:'Pasta Water',    color:'#e8e2d0', measure:'special', gpc:236, kind:'liquid', liquid:true},
+  pasta_fettuccine:{name:'Fettuccine',  color:'#f0d9a0', measure:'pasta', pasta:'fettuccine'},
+  pasta_spaghetti:{name:'Spaghetti',    color:'#f0d9a0', measure:'pasta', pasta:'spaghetti'},
+  pasta_penne:  {name:'Penne',          color:'#f0d9a0', measure:'pasta', pasta:'penne'},
+  pasta_elbow:  {name:'Elbow Macaroni', color:'#f0d9a0', measure:'pasta', pasta:'elbow'},
   gel_colors:   {name:'Pastel Gel Colors', color:'#d9a6f2', measure:'spoon', gpt:1, kind:'color', liquid:true},
   blueberries:  {name:'Blueberries',    color:'#3c3f8e', measure:'pour', gpc:148, rate:30, kind:'fruit'},
   red_coloring: {name:'Red Food Coloring', color:'#c8102e', measure:'spoon', gpt:5, kind:'color', liquid:true},
@@ -37,7 +60,8 @@ const ING = {
   ginger:       {name:'Ginger',         color:'#c49a4f', measure:'spoon', gpt:1.8, kind:'spice'},
 };
 const ING_ORDER = ['flour','sugar','brown_sugar','cocoa','butter','egg','milk','oil','water','molasses','chips',
-  'vanilla','baking_soda','baking_powder','salt','yeast','cinnamon','ginger','banana','peanut_butter','oats','honey','powdered_sugar','cream_of_tartar','pumpkin','cornmeal','sprinkles','white_chips','cake_mix','evap_milk','blueberries','red_coloring','vinegar','gel_colors'];
+  'vanilla','baking_soda','baking_powder','salt','yeast','cinnamon','ginger','banana','peanut_butter','oats','honey','powdered_sugar','cream_of_tartar','pumpkin','cornmeal','sprinkles','white_chips','cake_mix','evap_milk','blueberries','red_coloring','vinegar','gel_colors','garlic','heavy_cream','parmesan','cheddar','crushed_tomatoes','basil','pepper','olive_oil','apple','lemon','lime','poppy','strawberries','condensed_milk','cream_cheese','sour_cream','egg_whites','almond_flour'];
+const PASTAS = {fettuccine:{name:'Fettuccine', min:11}, spaghetti:{name:'Spaghetti', min:10}, penne:{name:'Penne', min:11}, elbow:{name:'Elbow Macaroni', min:8}};
 
 const SPOONS = [
   {id:'1/8', label:'⅛ tsp', tsp:0.125},
@@ -413,17 +437,168 @@ const RECIPES = [
     steps:['Whisk flour, sugar, baking powder + salt','Add milk, egg, melted butter + vanilla — stir until JUST combined','Gently fold in blueberries',
       'Heat pan to medium, butter it','Pour ¼ cup per pancake','Flip when bubbles pop + edges look set','Cook 1–2 min more'],
   },
+  {
+    id:'alfredo', cat:'meals', name:'Fettuccine Alfredo', method:'meal', diff:2, pasta:'fettuccine', sauce:'cream',
+    ing:{butter:57, garlic:10, heavy_cream:240, parmesan:100, salt:1.5, pepper:0.3},
+    show:{salt:'¼ tsp', pepper:'⅛ tsp'},
+    steps:['Fill the pot with water, salt it + bring to a rolling boil on High','Add ½ lb fettuccine — cook ~11 min, taste a noodle to check',
+      'Meanwhile: melt the butter in the pan on Med','Add garlic, cook ~1 min until fragrant (don’t burn it!)','Pour in the cream, simmer 3–5 min until a little thick',
+      'Turn the pan to Low, stir in the parmesan, salt + pepper','Save some pasta water, then drain','Toss the pasta in the sauce (splash of pasta water if it’s thick)','Plate it'],
+  },
+  {
+    id:'marinara', cat:'meals', name:'Spaghetti Marinara', method:'meal', diff:1, pasta:'spaghetti', sauce:'tomato',
+    ing:{olive_oil:27, garlic:15, crushed_tomatoes:411, basil:3, salt:3, pepper:0.3},
+    show:{salt:'½ tsp', pepper:'⅛ tsp'},
+    steps:['Pan on Med: olive oil + garlic, ~1 min until fragrant','Pour in the tomatoes, simmer 15 min on Low–Med','Fill the pot, salt it, boil on High',
+      'Add ½ lb spaghetti — cook ~10 min','Tear in basil, add salt + pepper','Drain the pasta, toss it in the sauce','Plate it'],
+  },
+  {
+    id:'mac', cat:'meals', name:'Stovetop Mac and Cheese', method:'meal', diff:2, pasta:'elbow', sauce:'roux',
+    ing:{butter:28, flour:16, milk:360, cheddar:226, salt:3, pepper:0.3},
+    show:{salt:'½ tsp', pepper:'⅛ tsp'},
+    steps:['Fill the pot, salt it, boil on High','Add ½ lb elbow macaroni — cook ~8 min','Pan on Med: melt butter, add flour, cook 1 min (that’s a roux)',
+      'Pour in the milk, simmer 4–5 min until it thickens','Turn the pan to Low, stir in the cheddar, salt + pepper','Drain, toss the pasta in the cheese sauce','Plate it'],
+  },
+  {
+    id:'garlicparm', cat:'meals', name:'Garlic Parmesan Spaghetti', method:'meal', diff:2, pasta:'spaghetti', sauce:'butter',
+    ing:{butter:57, olive_oil:14, garlic:20, parmesan:50, pasta_water:120, salt:1.5, pepper:0.6},
+    show:{salt:'¼ tsp', pepper:'¼ tsp'},
+    steps:['Fill the pot, salt it, boil on High','Add ½ lb spaghetti — cook ~10 min','Pan on Low–Med: butter + olive oil, then garlic ~1–2 min',
+      'Save pasta water before draining!','Drain, toss pasta in the pan','Add ½ cup pasta water + the parmesan, toss until silky','Salt, pepper, plate it'],
+  },
+  {
+    id:'tomatocream', cat:'meals', name:'Creamy Tomato Penne', method:'meal', diff:2, pasta:'penne', sauce:'tomato',
+    ing:{olive_oil:14, garlic:10, crushed_tomatoes:411, heavy_cream:120, parmesan:50, basil:3, salt:3, pepper:0.3},
+    show:{salt:'½ tsp', pepper:'⅛ tsp'},
+    steps:['Pan on Med: olive oil + garlic ~1 min','Add the tomatoes, simmer 10 min','Stir in the cream + parmesan on Low','Fill the pot, salt it, boil on High',
+      'Add ½ lb penne — cook ~11 min','Basil, salt + pepper','Drain, toss, plate it'],
+  },
+  {
+    id:'bananamuffins', cat:'cupcakes', name:'Banana Muffins', method:'muffin', diff:1,
+    ing:{banana:236, flour:188, sugar:100, butter:71, egg:50, baking_soda:5.5, salt:1.5, vanilla:4.2},
+    show:{banana:'2 ripe, mashed', butter:'71 g, melted', egg:'1 egg', baking_soda:'1 tsp', salt:'¼ tsp', vanilla:'1 tsp'},
+    butter:'melted', cream:false, cupGrams:60, dome:0.55, lumpy:true,
+    oven:375, minutes:20, target:205, brown:1.2, gluten:14,
+    steps:['Mash bananas, stir in melted butter','Mix in sugar, egg + vanilla','Stir in flour, soda + salt — just until combined','Fill liners ¾ full','Bake 375°F, 18–22 min'],
+  },
+  {
+    id:'pumpkinmuffins', cat:'cupcakes', name:'Pumpkin Muffins', method:'muffin', diff:1,
+    ing:{pumpkin:245, sugar:200, oil:73, egg:100, flour:188, baking_soda:5.5, salt:1.5, cinnamon:2.6, ginger:0.9},
+    show:{egg:'2 eggs', baking_soda:'1 tsp', salt:'¼ tsp', cinnamon:'1 tsp', ginger:'½ tsp'},
+    butter:null, cream:false, cupGrams:70, dome:0.5, lumpy:true,
+    oven:350, minutes:22, target:205, brown:1.2, gluten:14,
+    steps:['Whisk pumpkin, sugar, oil + eggs','Stir in flour, soda, salt + spices — just combined','Fill liners almost full','Bake 350°F, 20–24 min'],
+  },
+  {
+    id:'dcmuffins', cat:'cupcakes', name:'Double Chocolate Muffins', method:'muffin', diff:1,
+    ing:{flour:156, cocoa:28, sugar:150, baking_powder:8, salt:1.5, milk:180, oil:73, egg:50, vanilla:4.2, chips:170},
+    show:{baking_powder:'2 tsp', salt:'¼ tsp', egg:'1 egg', vanilla:'1 tsp'},
+    butter:null, cream:false, dark:true, cupGrams:65, dome:0.55, lumpy:true,
+    oven:375, minutes:18, target:205, brown:1.0, gluten:14,
+    steps:['Whisk flour, cocoa, sugar, baking powder + salt','Add milk, oil, egg + vanilla — stir just until combined','Fold in chips','Fill liners almost full','Bake 375°F, 17–19 min'],
+  },
+  {
+    id:'cinmuffins', cat:'cupcakes', name:'Cinnamon Sugar Muffins', method:'muffin', diff:2,
+    ing:{flour:188, sugar:150, baking_powder:8, salt:1.5, cinnamon:1.3, butter:71, milk:120, egg:50, vanilla:4.2},
+    show:{baking_powder:'2 tsp', salt:'¼ tsp', cinnamon:'½ tsp', butter:'71 g, melted', egg:'1 egg', vanilla:'1 tsp'},
+    butter:'melted', cream:false, topping:'cinsugar', cupGrams:55, dome:0.45, lumpy:true,
+    oven:350, minutes:18, target:205, brown:1.0, gluten:14,
+    steps:['Whisk flour, sugar, baking powder, salt + cinnamon','Add melted butter, milk, egg + vanilla','Fill liners ⅔ full','Bake 350°F, 17–19 min','Dip warm tops in melted butter, then cinnamon sugar'],
+  },
+  {
+    id:'applemuffins', cat:'cupcakes', name:'Apple Cinnamon Muffins', method:'muffin', diff:1,
+    ing:{apple:180, flour:188, brown_sugar:107, baking_powder:8, cinnamon:2.6, salt:1.5, milk:120, oil:73, egg:50},
+    show:{apple:'1 apple, chopped', baking_powder:'2 tsp', cinnamon:'1 tsp', salt:'¼ tsp', egg:'1 egg'},
+    butter:null, cream:false, cupGrams:65, dome:0.55, lumpy:true,
+    oven:375, minutes:20, target:205, brown:1.2, gluten:14,
+    steps:['Whisk flour, brown sugar, baking powder, cinnamon + salt','Add milk, oil + egg — stir just until combined','Fold in chopped apple','Fill liners almost full','Bake 375°F, 18–22 min'],
+  },
+  {
+    id:'lemonpoppy', cat:'cupcakes', name:'Lemon Poppy Seed Muffins', method:'muffin', diff:2,
+    ing:{lemon:90, poppy:9, flour:188, sugar:150, baking_powder:8, salt:1.5, butter:71, milk:120, egg:50},
+    show:{lemon:'2 lemons, juice + zest', poppy:'1 tbsp', baking_powder:'2 tsp', salt:'¼ tsp', butter:'71 g, melted', egg:'1 egg'},
+    butter:'melted', cream:false, cupGrams:60, dome:0.5, lumpy:true,
+    oven:375, minutes:18, target:205, brown:1.0, gluten:14,
+    steps:['Whisk flour, sugar, baking powder, salt + poppy seeds','Add lemon, melted butter, milk + egg','Stir just until combined','Fill liners ¾ full','Bake 375°F, 17–19 min'],
+  },
+  {
+    id:'strawmuffins', cat:'cupcakes', name:'Strawberry Muffins', method:'muffin', diff:1,
+    ing:{strawberries:150, flour:188, sugar:150, baking_powder:8, salt:1.5, oil:73, milk:120, egg:50, vanilla:4.2},
+    show:{baking_powder:'2 tsp', salt:'¼ tsp', egg:'1 egg', vanilla:'1 tsp'},
+    butter:null, cream:false, cupGrams:65, dome:0.55, lumpy:true,
+    oven:375, minutes:20, target:205, brown:1.15, gluten:14,
+    steps:['Whisk flour, sugar, baking powder + salt','Add oil, milk, egg + vanilla','Fold in chopped strawberries','Fill liners almost full','Bake 375°F, 19–22 min'],
+  },
+  {
+    id:'cornmuffins', cat:'cupcakes', name:'Corn Muffins', method:'muffin', diff:1,
+    ing:{cornmeal:150, flour:125, sugar:50, baking_powder:12, salt:3, milk:240, oil:73, egg:50},
+    show:{baking_powder:'1 tbsp', salt:'½ tsp', egg:'1 egg'},
+    butter:null, cream:false, cupGrams:55, dome:0.4, lumpy:true,
+    oven:400, minutes:15, target:200, brown:1.3, gluten:20,
+    steps:['Whisk cornmeal, flour, sugar, baking powder + salt','Add milk, oil + egg — stir just until combined','Fill liners ¾ full','Bake 400°F, 14–17 min'],
+  },
+  {
+    id:'applepie', cat:'cakes', name:'Apple Pie', method:'pan', pan:'pie', diff:3, topCrust:true,
+    ing:{apple:1080, sugar:150, flour:31, cinnamon:2.6, salt:0.75, butter:28, lemon:45},
+    show:{apple:'6 apples, peeled + sliced', cinnamon:'1 tsp', salt:'⅛ tsp', butter:'28 g, in little pieces', lemon:'1 lemon (juice)'},
+    butter:'cold', cream:false,
+    oven:400, minutes:50, target:200, brown:1.1, gluten:999,
+    steps:['Toss apples with sugar, flour, cinnamon, salt + lemon','Pile it into the bottom crust, dot with butter','Add the top crust + cut slits so steam escapes','Bake 400°F, 45–55 min, until golden + bubbling'],
+  },
+  {
+    id:'keylime', cat:'cakes', name:'Key Lime Pie', method:'pan', pan:'pie', crust:'graham', diff:2,
+    ing:{condensed_milk:397, lime:120, egg:100},
+    show:{condensed_milk:'1 can (sweetened condensed)', lime:'4 limes (½ cup juice)', egg:'2 eggs'},
+    butter:null, cream:false,
+    oven:350, minutes:15, target:160, brown:0.3, gluten:999,
+    steps:['Press in the graham cracker crust','Whisk condensed milk, lime juice + eggs until smooth','Pour into the crust','Bake 350°F, 15 min — the middle should still jiggle a little','Chill, then top with whipped cream'],
+  },
+  {
+    id:'cheesecake', cat:'cakes', name:'Classic Cheesecake', method:'pan', pan:'springform', crust:'graham', diff:3, cheesecake:true,
+    ing:{cream_cheese:678, sugar:200, vanilla:4.2, sour_cream:115, egg:150},
+    show:{cream_cheese:'3 blocks, softened', vanilla:'1 tsp', sour_cream:'½ cup', egg:'3 eggs'},
+    butter:null, cream:false,
+    oven:325, minutes:60, target:150, brown:0.25, gluten:999,
+    steps:['Press the graham crust into the springform pan','Beat cream cheese + sugar until smooth','Mix in vanilla + sour cream','Add eggs one at a time — mix gently, don’t overbeat (air = cracks)',
+      'Pour onto the crust','Bake in a water bath at 325°F, 55–65 min — edges set, center still jiggly','Cool slowly, then chill'],
+  },
+  {
+    id:'lava', cat:'cakes', name:'Molten Lava Cakes', method:'muffin', pan:'ramekins', diff:3, molten:true,
+    ing:{chips:113, butter:113, powdered_sugar:120, egg:150, flour:42, salt:0.75, vanilla:4.2},
+    show:{chips:'⅔ cup chocolate chips, melted', butter:'113 g, melted', egg:'3 eggs', salt:'⅛ tsp', vanilla:'1 tsp'},
+    butter:'melted', cream:false, dark:true, cupGrams:135, dome:0.12,
+    oven:425, minutes:13, target:150, brown:1.0, gluten:30,
+    steps:['Melt chocolate + butter, stir in powdered sugar','Whisk in eggs + vanilla','Fold in flour + salt','Fill 4 greased ramekins','Bake 425°F, 12–14 min — edges firm, center soft',
+      'Flip onto a plate + dust with powdered sugar'],
+  },
+  {
+    id:'shortcake', cat:'cakes', name:'Strawberry Shortcake', method:'scoop', diff:2,
+    ing:{flour:250, sugar:25, baking_powder:12, salt:3, butter:85, heavy_cream:180},
+    show:{baking_powder:'1 tbsp', salt:'½ tsp', butter:'85 g, COLD', heavy_cream:'¾ cup'},
+    butter:'cold', cream:false, topping:'shortcake', spread:0.25,
+    oven:425, minutes:14, refSize:75, target:200, brown:1.1, gluten:30,
+    steps:['Whisk flour, sugar, baking powder + salt','Cut in the COLD butter until it’s crumbly','Stir in the cream — just until it comes together','Scoop big biscuits','Bake 425°F, 12–15 min, golden',
+      'Split + fill with strawberries + whipped cream'],
+  },
+  {
+    id:'frenchtoast', cat:'breakfast', name:'French Toast', method:'griddle', toast:true, diff:1,
+    ing:{egg:150, milk:120, sugar:12.5, cinnamon:1.3, vanilla:4.2, salt:0.75},
+    show:{egg:'3 eggs', sugar:'1 tbsp', cinnamon:'½ tsp', vanilla:'1 tsp', salt:'⅛ tsp'},
+    butter:null, cream:false,
+    panTemp:350, target:160, brown:1.0, gluten:999,
+    steps:['Whisk eggs, milk, sugar, cinnamon, vanilla + salt','Heat the pan to medium, butter it','Dip a bread slice in the custard, put it in the pan','Cook 2–3 min until golden, flip','Cook the other side 2 min'],
+  },
 ];
 
 // structural groups used for judging ratios (relative to flour)
 function groupsOf(g){
   const v = id => g[id]||0;
   return {
-    flour: v('flour') + v('cocoa')*0.6 + v('oats')*0.5 + v('cornmeal') + v('peanut_butter')*0.2 + v('cake_mix')*0.45,
-    fat:   v('butter') + v('oil') + v('peanut_butter')*0.5,
-    sugar: v('sugar') + v('brown_sugar') + v('molasses')*0.75 + v('powdered_sugar') + v('honey')*0.8 + v('cake_mix')*0.45,
-    egg:   v('egg'),
-    liquid:v('milk') + v('water') + v('molasses')*0.25 + v('banana')*0.6 + v('honey')*0.2 + v('pumpkin')*0.85 + v('evap_milk')*0.9,
+    flour: v('flour') + v('almond_flour')*0.7 + v('cocoa')*0.6 + v('oats')*0.5 + v('cornmeal') + v('peanut_butter')*0.2 + v('cake_mix')*0.45,
+    fat:   v('butter') + v('oil') + v('peanut_butter')*0.5 + v('cream_cheese')*0.34 + v('sour_cream')*0.2,
+    sugar: v('sugar') + v('brown_sugar') + v('molasses')*0.75 + v('powdered_sugar') + v('honey')*0.8 + v('cake_mix')*0.45 + v('condensed_milk')*0.55,
+    egg:   v('egg') + v('egg_whites'),
+    liquid:v('milk') + v('water') + v('molasses')*0.25 + v('banana')*0.6 + v('honey')*0.2 + v('pumpkin')*0.85 + v('evap_milk')*0.9 + v('condensed_milk')*0.27 + v('cream_cheese')*0.55 + v('sour_cream')*0.7 + v('lemon')*0.9 + v('lime')*0.9,
     leaven:v('baking_soda')*4 + v('baking_powder') + v('cream_of_tartar')*0.5 + v('cake_mix')*0.012,
     salt:  v('salt'),
     yeast: v('yeast'),
@@ -442,10 +617,13 @@ function groupsOf(g){
     berries: v('blueberries'),
     redcolor: v('red_coloring'),
     gel: v('gel_colors'),
+    fruit: v('apple') + v('strawberries'),
+    citrus: v('lemon') + v('lime'),
+    poppy: v('poppy'),
   };
 }
 
-const GROUP_TOL = {fat:.13, sugar:.16, egg:.25, liquid:.12, leaven:.35, salt:.45, yeast:.35, cocoa:.25, spice:.5, chips:.5, vanilla:.8, banana:.3, pb:.3, oats:.35, pumpkin:.3, cornmeal:.3, sprinkles:.6, wchips:.5, mix:.2, berries:.4, redcolor:.6, gel:1.5};
+const GROUP_TOL = {fat:.13, sugar:.16, egg:.25, liquid:.12, leaven:.35, salt:.45, yeast:.35, cocoa:.25, spice:.5, chips:.5, vanilla:.8, banana:.3, pb:.3, oats:.35, pumpkin:.3, cornmeal:.3, sprinkles:.6, wchips:.5, mix:.2, berries:.4, redcolor:.6, gel:1.5, fruit:.4, citrus:.45, poppy:.8};
 
 // short notes for ratio problems  [too much, too little, missing]
 const GROUP_NOTES = {
@@ -472,6 +650,9 @@ const GROUP_NOTES = {
   berries:['Blueberry overload (valid)','Kinda stingy with the berries','Blueberry muffins… no blueberries'],
   redcolor:['SO red it’s scary','Not very red','Red velvet that isn’t red'],
   gel:['So much color it’s neon','A little pale','Unicorn cookies with no colors?'],
+  fruit:['So much fruit it’s soggy','Needed more fruit','Forgot the fruit!'],
+  citrus:['Super sour','Needed more citrus','Forgot the citrus'],
+  poppy:['Poppy seed overload','Barely any poppy seeds','Forgot the poppy seeds'],
 };
 
 const METHOD_LABEL = {scoop:'Scooped Cookies', cutout:'Cutout Cookies', pan:'Pan Bake', griddle:'Pancakes', loaf:'Bread Loaf'};
@@ -491,5 +672,5 @@ const ICING = ['#ffffff','#e8679a','#7a1f2e','#d6303a','#2e8b57','#2b1d22','#7fc
 const US_CUPS = [{label:'1 tbsp', c:1/16}, {label:'¼ cup', c:.25}, {label:'⅓ cup', c:1/3}, {label:'½ cup', c:.5}, {label:'1 cup', c:1}];
 const US_BUTTER = [{label:'1 tbsp', c:1/16}, {label:'½ stick', c:.25}, {label:'1 stick', c:.5}];
 
-const CATS = [['all','All'],['xmas','Christmas'],['cookies','Cookies'],['cakes','Cakes + Pies'],['cupcakes','Cupcakes + Pops'],['breads','Breads'],['breakfast','Breakfast']];
+const CATS = [['all','All'],['meals','Pasta + Meals'],['xmas','Christmas'],['cookies','Cookies'],['cakes','Cakes + Pies'],['cupcakes','Muffins + Treats'],['breads','Breads'],['breakfast','Breakfast']];
 ['ginger','sugar','shortbread','snowball','crinkle','snicker','blossom','thumbprint','molasses','pumpkinpie'].forEach(id => { const r = RECIPES.find(x => x.id === id); if (r) r.xmas = true; });
