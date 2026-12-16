@@ -1,0 +1,447 @@
+// baking physics, item meshes, judging
+const SIM = (() => {
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const ROOM = 70;
+
+  // ---------- composition ----------
+  // ratio of each structural group vs base recipe, normalized by flour (1 = matches)
+  function composition(grams, base) {
+    const A = groupsOf(grams), T = groupsOf(base.ing);
+    const out = {};
+    for (const k in A) {
+      if (k === 'flour') continue;
+      const ta = T.flour ? T[k] / T.flour : T[k], aa = A.flour ? A[k] / A.flour : (A[k] ? 99 : 0);
+      out[k] = ta > 0 ? aa / ta : (aa > 0 ? 2 : 1);
+    }
+    out.flour = A.flour > 0 ? 1 : 0;
+    return out;
+  }
+
+  // ---------- color ----------
+  const C = s => new THREE.Color(s);
+  const STOPS = [[0, null], [1, C('#c07a38')], [1.8, C('#86491f')], [2.6, C('#432310')], [3.6, C('#140d09')]];
+  // browning as a multiplier on the dough color, so dark doughs only ever get darker
+  const REF = C('#efdcb6');
+  const FACT = STOPS.map(([b, c]) => [b, c ? new THREE.Color(Math.min(1, c.r / REF.r), Math.min(1, c.g / REF.g), Math.min(1, c.b / REF.b)) : new THREE.Color(1, 1, 1)]);
+  function bakedColor(base, B, dark) {
+    const c = base.clone();
+    if (dark) { // chocolate stuff only shows burning
+      const t = clamp((B - 1.8) / 1.8, 0, 1); return c.lerp(C('#140c08'), t);
+    }
+    if (B <= 0) return c;
+    let f = FACT[FACT.length - 1][1].clone();
+    for (let i = 1; i < FACT.length; i++) if (B <= FACT[i][0]) {
+      const [b0, f0] = FACT[i - 1], [b1, f1] = FACT[i]; f = f0.clone().lerp(f1, (B - b0) / (b1 - b0)); break; }
+    // very dark doughs brown less visibly
+    const lum = (base.r + base.g + base.b) / 3, k = clamp(lum / 0.6, 0.35, 1);
+    f.lerp(new THREE.Color(1, 1, 1), 1 - k);
+    return c.multiply(f);
+  }
+
+  // ---------- calibration ----------
+  function kRef(recipe) { return Math.log((recipe.oven - ROOM) / (recipe.oven - recipe.target)) / recipe.minutes; }
+  function surfTemp(env, m) { return env - Math.max(0, env - 212) * m; }
+  function brownRate(Ts) { return Ts > 230 ? Math.exp((Ts - 350) / 40) : 0; }
+  function calibrate(recipe) {
+    if (!recipe.oven) return {k: 0, cb: 0, dryRate: 0};
+    // browning constant such that the reference bake gives recipe.brown
+    const dryRate = 1 / (0.35 * recipe.minutes);
+    let m = 1, B = 0; const dt = 0.02;
+    for (let t = 0; t < recipe.minutes; t += dt) {
+      m = Math.max(0, m - dt * dryRate * Math.max(0, recipe.oven - 212) / 140);
+      B += brownRate(surfTemp(recipe.oven, m)) * dt;
+    }
+    return {k: kRef(recipe), cb: recipe.brown / B, dryRate};
+  }
+
+  // ---------- item update ----------
+  // env = temperature around item (°F). dt in game minutes
+  function update(it, dt, env, cal) {
+    if (!it.pancake) {
+      const k = cal.k * it.kf;
+      it.Ti += k * (env - it.Ti) * dt;
+      if (it.Ti > 212) it.Ti = Math.min(it.Ti, 212);
+      if (env > 212) it.m = Math.max(0, it.m - dt * cal.dryRate * (env - 212) / 140);
+      else it.m = Math.min(1, it.m + dt * 0.02);
+      const Ts = surfTemp(env, it.m);
+      it.B += cal.cb * it.hot * it.bb * brownRate(Ts) * dt;
+      if (it.Ti >= it.target - 2 && env > 200) it.overT += dt * env / it.ovenRef;
+      it.maxTi = Math.max(it.maxTi, it.Ti);
+      if (env > 200) it.ovenTime += dt;
+    }
+  }
+
+  // ---------- pancake ----------
+  const PK = {k: 0.17, cb: 0.8};
+  function updatePancake(p, dt, panT) {
+    const k = PK.k * p.kf;
+    p.Ti += k * (panT - p.Ti) * dt; if (p.Ti > 212) p.Ti = 212;
+    const r = panT > 230 ? Math.exp((panT - 375) / 34) : 0;
+    p.side[p.down] += PK.cb * r * p.bb * dt;
+    if (p.Ti >= p.target) p.overT += dt * panT / 375;
+    p.cookT[p.down] += dt;
+    p.maxTi = Math.max(p.maxTi, p.Ti);
+  }
+
+  // ---------- geometry helpers ----------
+  const cookieGeos = [];
+  function cookieGeo(i) {
+    if (!cookieGeos.length) for (let v = 0; v < 4; v++) {
+      const g = new THREE.SphereGeometry(1, 40, 24), p = g.attributes.position;
+      for (let j = 0; j < p.count; j++) {
+        const x = p.getX(j), y = p.getY(j), z = p.getZ(j);
+        const n = TX.fbm(x * 2.2 + v * 7, z * 2.2 + y * 1.3 + v * 3, 4);
+        const s = 0.88 + n * 0.26; const yy = y < 0 ? y * 0.35 : y; // flat bottom
+        p.setXYZ(j, x * s, yy * (0.85 + n * .3), z * s);
+      }
+      const col = new Float32Array(p.count * 3);
+      for (let j = 0; j < p.count; j++) { const y = p.getY(j); const k = y > 0 ? 0.74 + 0.26 * Math.pow(y, 0.6) + (TX.fbm(p.getX(j) * 6, p.getZ(j) * 6, 2) - .5) * .12 : 0.62;
+        col[j * 3] = k; col[j * 3 + 1] = k * 0.96; col[j * 3 + 2] = k * 0.92; }
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      g.computeVertexNormals(); cookieGeos.push(g);
+    }
+    return cookieGeos[i % cookieGeos.length];
+  }
+
+  // cutter shapes (cm)
+  function cutterShape(kind) {
+    const s = new THREE.Shape();
+    if (kind === 'circle') { s.absarc(0, 0, 3.6, 0, Math.PI * 2, false); return s; }
+    if (kind === 'star') {
+      for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 1.9 : 4.3;
+        i ? s.lineTo(Math.cos(a) * r, Math.sin(a) * r) : s.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+      s.closePath(); return s;
+    }
+    if (kind === 'heart') {
+      s.moveTo(0, -3.6); s.bezierCurveTo(-1.2, -2.6, -4.2, -0.6, -3.8, 1.4); s.bezierCurveTo(-3.4, 3.4, -0.8, 3.6, 0, 1.6);
+      s.bezierCurveTo(0.8, 3.6, 3.4, 3.4, 3.8, 1.4); s.bezierCurveTo(4.2, -0.6, 1.2, -2.6, 0, -3.6); return s;
+    }
+    let half;
+    if (kind === 'tree') half = [[0, 4.6], [1.5, 2.4], [0.9, 2.4], [2.4, 0.2], [1.4, 0.2], [3.1, -2.2], [0.7, -2.2], [0.7, -3.6]];
+    else half = [[0, 4.6], [1.0, 4.3], [1.5, 3.4], [1.3, 2.3], [0.7, 1.8], [2.6, 1.5], [3.5, 1.0], [3.3, 0.3], [2.3, 0.2], [1.4, 0.1],
+      [1.5, -1.2], [2.3, -3.4], [2.1, -4.3], [1.2, -4.3], [0.4, -2.4], [0, -2.2]];
+    const pts = half.concat(half.slice(1, -1).reverse().map(([x, y]) => [-x, y]));
+    const v = pts.map(([x, y]) => new THREE.Vector2(x, y));
+    if (kind === 'tree') { s.setFromPoints(v); s.closePath(); return s; }
+    v.push(v[0].clone());
+    s.setFromPoints(new THREE.SplineCurve(v).getPoints(120)); return s;
+  }
+  const shapeCache = {};
+  function cutterInfo(kind) {
+    if (!shapeCache[kind]) {
+      const sh = cutterShape(kind), pts = sh.getPoints(60);
+      const area = Math.abs(THREE.ShapeUtils.area(pts));
+      const bb = new THREE.Box2().setFromPoints(pts);
+      shapeCache[kind] = {shape: sh, area, bb, pts};
+    }
+    return shapeCache[kind];
+  }
+
+  // ---------- item factories ----------
+  function baseItem(o) {
+    return Object.assign({Ti: ROOM, B: 0, m: 1, overT: 0, maxTi: ROOM, ovenTime: 0, hot: 1, bb: 1, kf: 1}, o);
+  }
+
+  function makeCookie(mass, dough, idx) {
+    const vol = mass / 1.15; // cm3
+    const r0 = Math.cbrt(vol * 3 / (4 * Math.PI)) / 100; // m
+    const mat = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .78, bumpMap: dough.bump, bumpScale: 0.003, vertexColors: true});
+    const m = new THREE.Mesh(cookieGeo(idx), mat); m.castShadow = m.receiveShadow = true;
+    if (dough.chips) {
+      const cm = new THREE.MeshStandardMaterial({color: 0x2a170c, roughness: .4});
+      const n = Math.round(6 + dough.chips * 8);
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2, e = 0.2 + Math.random() * 1.1;
+        const c = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.3, 8), cm);
+        c.position.set(Math.cos(a) * Math.cos(e) * 1.0, Math.sin(e) * 1.02, Math.sin(a) * Math.cos(e) * 1.0);
+        c.rotation.set(Math.random(), Math.random() * 6, Math.random() * .5); m.add(c);
+      }
+    }
+    return baseItem({kind: 'cookie', mesh: m, mass, r0, base: dough.color.clone(), spread: 0, a: 1, b: 0.85});
+  }
+
+  function makeCutout(kind, thickMM, dough, torn) {
+    const info = cutterInfo(kind);
+    const t = thickMM / 10;
+    const g = new THREE.ExtrudeGeometry(info.shape, {depth: t * 0.7, bevelEnabled: true, bevelThickness: t * 0.15, bevelSize: 0.18,
+      bevelSegments: 3, curveSegments: 20});
+    g.translate(0, 0, t * 0.15);
+    g.rotateX(-Math.PI / 2); g.scale(0.01, 0.01, 0.01);
+    if (torn) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), z = p.getZ(i), n = TX.fbm(x * 90 + 3, z * 90, 2) - .5; p.setX(i, x * (1 + n * .35)); p.setZ(i, z * (1 + n * .35)); } g.computeVertexNormals(); }
+    const capTex = null;
+    const cap = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .8, bumpMap: dough.bump, bumpScale: 0.0015});
+    const side = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .85});
+    const m = new THREE.Mesh(g, [cap, side]); m.castShadow = m.receiveShadow = true;
+    return baseItem({kind: 'cutout', shape: kind, mesh: m, thick: thickMM, base: dough.color.clone(), torn, bb: 1, info});
+  }
+
+  // pan fill: box/cylinder with a dome-able top
+  function makePanFill(pan, depthCm, dough) {
+    const u = pan.userData; let g;
+    if (u.shape === 'round') g = new THREE.CylinderGeometry(u.size - 0.003, u.size - 0.003, 1, 64, 1);
+    else { const w = (u.shape === 'loaf' ? u.w : u.size) - 0.005, d = (u.shape === 'loaf' ? u.d : u.size) - 0.005; g = new THREE.BoxGeometry(w, 1, d, 24, 1, 24); }
+    g.translate(0, 0.5, 0);
+    const p = g.attributes.position, prof = new Float32Array(p.count);
+    for (let i = 0; i < p.count; i++) { if (p.getY(i) > 0.99) {
+      const x = p.getX(i), z = p.getZ(i);
+      const rx = u.shape === 'round' ? Math.hypot(x, z) / u.size : Math.max(Math.abs(x) / ((u.shape === 'loaf' ? u.w : u.size) / 2), Math.abs(z) / ((u.shape === 'loaf' ? u.d : u.size) / 2));
+      prof[i] = Math.max(0, 1 - rx * rx);
+    } else prof[i] = -1; }
+    const mat = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: dough.dark ? .35 : .7, bumpMap: dough.bump, bumpScale: 0.002});
+    const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true;
+    m.userData.prof = prof; m.userData.y0 = Float32Array.from({length: p.count}, (_, i) => p.getY(i));
+    const it = baseItem({kind: 'pan', mesh: m, depth: depthCm, h: depthCm / 100, dome: 0, rise: 0, base: dough.color.clone()});
+    setPanShape(it, depthCm / 100, 0);
+    return it;
+  }
+  function setPanShape(it, h, dome) {
+    const m = it.mesh, p = m.geometry.attributes.position, prof = m.userData.prof, y0 = m.userData.y0;
+    for (let i = 0; i < p.count; i++) p.setY(i, prof[i] < 0 ? y0[i] * h : h + prof[i] * dome);
+    p.needsUpdate = true; m.geometry.computeVertexNormals();
+  }
+
+  function makePancake(dough, mass) {
+    const r = Math.sqrt(mass / 1.05 / (Math.PI * 0.9)) / 100; // 0.9 cm thick
+    const top = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .6});
+    const bot = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .6});
+    const side = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .7});
+    const g = new THREE.CylinderGeometry(r, r * 0.97, 0.008, 40, 1);
+    const m = new THREE.Mesh(g, [side, top, bot]); m.castShadow = m.receiveShadow = true;
+    // bubbles
+    const bub = new THREE.Group(); m.add(bub);
+    const bm = new THREE.MeshBasicMaterial({color: 0x6a4a2a, transparent: true, opacity: .55});
+    for (let i = 0; i < 22; i++) { const a = Math.random() * 6.28, rr = Math.sqrt(Math.random()) * r * 0.85;
+      const c = new THREE.Mesh(new THREE.CircleGeometry(0.0015 + Math.random() * 0.002, 8), bm);
+      c.rotation.x = -Math.PI / 2; c.position.set(Math.cos(a) * rr, 0.0042, Math.sin(a) * rr); c.visible = false; bub.add(c); }
+    m.userData.bub = bub;
+    return {kind: 'pancake', pancake: true, mesh: m, r, mass, Ti: ROOM, side: [0, 0], cookT: [0, 0], down: 0, flips: 0,
+      overT: 0, maxTi: ROOM, base: dough.color.clone(), bb: 1, kf: 1, target: 198};
+  }
+
+  // ---------- visuals per tick ----------
+  function visual(it, comp, dark) {
+    if (it.kind === 'cookie') {
+      const s = clamp((it.maxTi - 92) / 80, 0, 1);
+      it.spread = s;
+      const a = 1 + it.spreadMax * 0.85 * s, b = (0.85 / Math.pow(a, 1.45)) * (1 + it.puff * s);
+      it.mesh.scale.set(it.r0 * a, it.r0 * b * 1.1, it.r0 * a);
+      it.mesh.position.y = it.r0 * b * 0.38;
+      it.mesh.material.color.copy(bakedColor(it.base, it.B, dark));
+      it.mesh.material.bumpScale = 0.003 + s * 0.004;
+    } else if (it.kind === 'cutout') {
+      const s = clamp((it.maxTi - 92) / 80, 0, 1);
+      const sp = 1 + it.spreadMax * 0.12 * s, pu = 1 + it.puff * s;
+      it.mesh.scale.set(sp, pu, sp);
+      const edge = bakedColor(it.base, it.B * 1.35, dark), top = bakedColor(it.base, it.B * 0.85, dark);
+      it.mesh.material[0].color.copy(top); it.mesh.material[1].color.copy(edge);
+      if (it.mesh.material[0].map) it.mesh.material[0].color.lerp(new THREE.Color(1, 1, 1), 0.0);
+    } else if (it.kind === 'pan') {
+      const s = clamp((it.maxTi - 100) / 95, 0, 1);
+      let h = it.h * (1 + it.riseMax * s), dome = it.h * it.domeMax * s;
+      if (it.sunk) { h *= 0.82; dome = -it.h * 0.25; }
+      setPanShape(it, h, dome);
+      it.mesh.material.color.copy(bakedColor(it.base, it.B, dark));
+    } else if (it.kind === 'loaf') {
+      const s = clamp((it.maxTi - 100) / 80, 0, 1);
+      const spring = 1 + it.springMax * s;
+      it.mesh.scale.y = it.proofScale * spring * (it.sunk ? 0.85 : 1);
+      it.mesh.userData.crust.material.color.copy(bakedColor(it.base, it.B, false));
+      it.mesh.userData.body.material.color.copy(bakedColor(it.base, it.B * 0.8, false));
+    } else if (it.kind === 'pancake') {
+      const m = it.mesh;
+      // top (material 1) shows side[1-down] when not flipped; geometry top = +y
+      const upSide = 1 - it.down;
+      m.material[1].color.copy(bakedColor(it.base, it.side[upSide], false));
+      m.material[2].color.copy(bakedColor(it.base, it.side[it.down], false));
+      m.material[0].color.copy(bakedColor(it.base, Math.max(it.side[0], it.side[1]) * 0.5, false));
+      const bubT = it.flips === 0 ? clamp((it.Ti - 120) / 50, 0, 1) : 0;
+      const kids = m.userData.bub.children; kids.forEach((c, i) => c.visible = i < bubT * kids.length);
+      const puff = 1 + clamp((it.maxTi - 110) / 60, 0, 1) * it.puff;
+      m.scale.y = puff;
+    }
+  }
+
+  // ---------- bread loaf mesh ----------
+  function makeLoaf(pan, dough) {
+    const u = pan.userData, w = u.w - 0.008, d = u.d - 0.008;
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, 0.03, d), new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .75}));
+    body.position.y = 0.015; g.add(body);
+    const dg = new THREE.SphereGeometry(1, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2);
+    const p = dg.attributes.position;
+    for (let i = 0; i < p.count; i++) { const n = TX.fbm(p.getX(i) * 3, p.getZ(i) * 3, 3); p.setY(i, p.getY(i) * (0.92 + n * .15)); }
+    dg.computeVertexNormals();
+    const crust = new THREE.Mesh(dg, new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .6, bumpMap: dough.bump, bumpScale: 0.002}));
+    crust.scale.set(w / 2 * 1.02, 0.022, d / 2 * 1.05); crust.position.y = 0.03; g.add(crust);
+    g.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
+    g.userData.crust = crust; g.userData.body = body;
+    return baseItem({kind: 'loaf', mesh: g, base: dough.color.clone(), proofScale: 1});
+  }
+
+  // ---------- judging ----------
+  function judge(ctx) {
+    const notes = [], R = ctx.recipe, free = ctx.free;
+    const good = t => notes.push({t, good: true}), bad = t => notes.push({t, good: false});
+    // ---- recipe / ratios ----
+    let pen = 0;
+    const A = groupsOf(ctx.grams), T = groupsOf(R.ing);
+    if (A.flour <= 0.5) { bad('No flour… that’s soup'); pen += 1; }
+    else {
+      const ratios = {};
+      for (const g in GROUP_TOL) {
+        const ta = T[g] / T.flour, aa = A[g] / A.flour;
+        ratios[g] = {ta, aa, dev: ta > 0 && aa > 0 ? Math.log(aa / ta) : null};
+      }
+      // common-mode shift = flour error
+      const major = ['fat', 'sugar', 'egg', 'liquid'].map(g => ratios[g].dev).filter(d => d !== null).sort((a, b) => a - b);
+      let flourDev = 0;
+      if (major.length >= 2) { const med = major[Math.floor(major.length / 2)];
+        const same = major.filter(d => Math.sign(d) === Math.sign(med) && Math.abs(d) > 0.1).length;
+        if (Math.abs(med) > 0.14 && same >= Math.ceil(major.length * 0.6)) flourDev = -med; }
+      if (flourDev > 0.14) { bad(GROUP_NOTES.flour[0]); pen += Math.min(.35, (flourDev - .1) * .9); }
+      if (flourDev < -0.14) { bad(GROUP_NOTES.flour[1]); pen += Math.min(.35, (-flourDev - .1) * .9); }
+      const flavor = {cocoa: 1, spice: 1, chips: 1, vanilla: 1, banana: 1};
+      const STRUCT_W = {fat: 1, sugar: .9, egg: .8, liquid: 1, leaven: .8, salt: .5, yeast: 1};
+      for (const g in GROUP_TOL) {
+        const {ta, aa} = ratios[g]; let dev = ratios[g].dev;
+        const tol = GROUP_TOL[g] * (free ? 1.8 : 1);
+        const isFlav = flavor[g];
+        if (free && isFlav) { // free mode: flavors are creative, only flag extremes
+          if (g === 'spice' && aa > 0.05) { bad(GROUP_NOTES.spice[0]); pen += .15; }
+          if (g === 'cocoa' && aa > 0.9) { bad(GROUP_NOTES.cocoa[0]); pen += .12; }
+          continue;
+        }
+        if (ta === 0 && aa === 0) continue;
+        if (ta === 0) {
+          if (isFlav) { if (aa > 0.005) { good('Bonus ' + (g === 'chips' ? 'chocolate chips' : g) + ' — creative'); pen += .03; } }
+          else if (g === 'yeast' && aa > 0.002) { bad('Yeast?? in this?? bold'); pen += .12; }
+          else if (g === 'liquid' && aa > 0.08) { bad(GROUP_NOTES.liquid[0]); pen += Math.min(.3, aa); }
+          else if (g === 'leaven' && aa > 0.01) { bad(GROUP_NOTES.leaven[0]); pen += .15; }
+          else if (g === 'egg' && aa > 0.1) { bad(GROUP_NOTES.egg[0]); pen += .1; }
+          else if (g === 'fat' && aa > 0.1) { bad(GROUP_NOTES.fat[0]); pen += .1; }
+          continue;
+        }
+        if (aa === 0) { bad(GROUP_NOTES[g][2] || GROUP_NOTES[g][1]); pen += isFlav ? (g === 'vanilla' ? .04 : .14) : .28 * (STRUCT_W[g] || 1); continue; }
+        dev -= ['fat', 'sugar', 'egg', 'liquid', 'leaven', 'salt', 'yeast'].includes(g) ? -flourDev : 0;
+        if (Math.abs(dev) > tol) {
+          bad(GROUP_NOTES[g][dev > 0 ? 0 : 1]);
+          pen += Math.min(.3, (Math.abs(dev) - tol) * .7) * (isFlav ? .5 : (STRUCT_W[g] || 1));
+        }
+      }
+    }
+    const recipeScore = clamp(1 - pen, 0, 1);
+    if (recipeScore > 0.95 && !free) good('Measured like a pro');
+
+    // ---- technique ----
+    let tp = 0; const tq = ctx.tech;
+    if (R.butter && (ctx.grams.butter || 0) > 0) {
+      const st = tq.butterState;
+      if (R.butter === 'soft' && st === 'cold') { bad('Cold butter — wouldn’t cream, lumpy dough'); tp += .15; }
+      if (R.butter === 'soft' && st === 'melted') { bad('Melted butter — greasy + extra flat'); tp += .1; }
+      if (R.butter === 'melted' && st !== 'melted') { bad('Butter should’ve been melted'); tp += .08; }
+    }
+    if (R.cream && !free) {
+      if (tq.creamStrokes < 8) { bad('Skipped creaming — dense'); tp += .15; }
+      else if (tq.creamStrokes < 18) { bad('Could’ve creamed longer'); tp += .05; }
+      else good('Creamed butter + sugar');
+    }
+    if (ctx.method !== 'loaf') {
+      if (R.lumpy) {
+        if (tq.finalMix < 0.5) { bad('Pockets of dry flour'); tp += .15; }
+        else if (tq.gluten > R.gluten * 1.6) { bad('Overmixed — flat, rubbery pancakes'); tp += .2; }
+        else good('Lumpy batter = fluffy pancakes');
+      } else {
+        if (tq.finalMix < 0.72) { bad('Streaks of unmixed flour'); tp += .2; }
+        else if (tq.finalMix < 0.85) { bad('Not fully mixed'); tp += .07; }
+        if (tq.gluten > R.gluten * 1.7) { bad('Overmixed — tough'); tp += .18; }
+        else if (tq.gluten > R.gluten * 1.25) { bad('A little overmixed'); tp += .07; }
+      }
+    }
+    if (tq.shell) { bad('Crunchy… that’s eggshell'); tp += .15; }
+    if (ctx.method === 'pan' && !tq.greased) { bad('Stuck to the pan'); tp += .12; }
+    if (tq.fused) { bad('Cookies spread into each other'); tp += .08; }
+    if (tq.notPreheated) { bad('Oven wasn’t preheated'); tp += .1; }
+    if (tq.torn) { bad('Dough stuck to the counter'); tp += Math.min(.15, tq.torn * .04); }
+    if (ctx.method === 'cutout' && !tq.chilled) { bad('Didn’t chill the dough — shapes spread'); tp += .08; }
+    if (tq.rerolls > 2) { bad('Rerolled the scraps a lot — a bit tough'); tp += .05; }
+    if (ctx.method === 'cutout') {
+      if (tq.thick < 3.5) { bad('Rolled super thin'); tp += .05; }
+      else if (tq.thick > 10) { bad('Rolled really thick'); tp += .05; }
+    }
+    if (ctx.method === 'loaf') {
+      const k = tq.kneadMin;
+      if (k < 4) { bad('Barely kneaded — dense + tight'); tp += .25; }
+      else if (k < 7) { bad('Could’ve kneaded longer'); tp += .1; }
+      else if (k > 15) { bad('Kneaded forever (arm workout tho)'); tp += .05; }
+      else good('Kneaded until smooth + stretchy');
+      const p = tq.proof;
+      if (p < 1.4) { bad('Underproofed — tight + dense'); tp += .25; }
+      else if (p < 1.7) { bad('A bit underproofed'); tp += .1; }
+      else if (p > 2.7) { bad('Overproofed — it collapsed'); tp += .2; }
+      else if (p > 2.35) { bad('A little overproofed'); tp += .06; }
+      else good('Perfect rise');
+    }
+    if (ctx.method === 'griddle') {
+      if (tq.coldPan) { bad('Pan wasn’t hot enough at first'); tp += .08; }
+      if (tq.burntButter) { bad('Butter burned in the pan'); tp += .06; }
+    }
+    const techScore = clamp(1 - tp, 0, 1);
+
+    // ---- bake + color ----
+    const items = ctx.items.filter(i => !i.discard);
+    let bake = 0, color = 0, raw = 0, under = 0, over = 0, wayOver = 0, pale = 0, dark = 0, burnt = 0, oneSide = 0, perfect = 0;
+    for (const it of items) {
+      let b;
+      if (it.pancake) {
+        const d = it.maxTi - it.target;
+        if (it.flips === 0) { oneSide++; b = 0.3; }
+        else if (d < -30) { raw++; b = 0.1; }
+        else if (d < -10) { under++; b = 0.55; }
+        else { const o = it.overT; b = o > 3 ? 0.5 : o > 1.5 ? 0.8 : 1; if (o > 3) over++; }
+        const cs = [it.side[0], it.side[1]].map(x => colorScore(x / R.brown));
+        color += (cs[0] + cs[1]) / 2;
+        [it.side[0], it.side[1]].forEach(x => { const r = x / R.brown; if (r < .45) pale++; else if (r > 2.8) burnt++; else if (r > 1.6) dark++; });
+      } else {
+        const d = it.maxTi - it.target, mins = R.minutes || 10, o = it.overT / mins;
+        if (d < -45) { raw++; b = 0.05; }
+        else if (d < -15) { under++; b = it.kind === 'cookie' ? 0.65 : 0.4; }
+        else if (d < -5) { const fudgy = ['brownies', 'blondies'].includes(ctx.recipe.id); b = it.kind === 'cookie' || fudgy ? 0.95 : 0.8; if (it.kind !== 'cookie' && !fudgy) under++; }
+        else if (o > 0.55) { wayOver++; b = 0.25; }
+        else if (o > 0.25) { over++; b = 0.65; }
+        else { b = 1; perfect++; }
+        const r = it.B / R.brown;
+        color += R.dark ? (r > 2.4 ? 0.1 : r > 1.8 ? 0.5 : 1) : colorScore(r);
+        if (r < .45) pale++; else if (r > 2.8) burnt++; else if (r > 1.6) dark++;
+      }
+      bake += b;
+    }
+    const n = Math.max(1, items.length);
+    bake /= n; color /= n;
+    const many = c => c / n >= 0.5 ? '' : 'Some ';
+    if (!items.length) { bad('Nothing made it out of the oven'); bake = 0; color = 0; }
+    if (oneSide) bad(many(oneSide) + 'never flipped — raw on top');
+    if (raw) bad(many(raw) + (raw / n >= .5 ? 'Raw in the middle' : 'raw in the middle'));
+    if (under) bad(many(under) + (under / n >= .5 ? 'Underbaked' : 'underbaked'));
+    if (wayOver) bad(many(wayOver) + (wayOver / n >= .5 ? 'Way overbaked — dry + hard' : 'way overbaked'));
+    if (over) bad(many(over) + (over / n >= .5 ? 'Overbaked — kinda dry' : 'overbaked'));
+    if (!R.dark) { if (pale) bad(pale / n / (items[0] && items[0].pancake ? 2 : 1) >= .5 ? 'Pale — needed more color' : 'Some pale spots'); }
+    if (burnt) bad(burnt / n >= .5 ? 'Burnt' : 'Some got burnt');
+    else if (dark) bad(dark / n >= .5 ? 'Pretty dark' : 'A few too dark');
+    if (perfect / n > 0.8) good('Baked perfectly');
+    if (!pale && !dark && !burnt && color > .9 && !R.dark) good('Gorgeous color');
+    if (ctx.decorated) good('Decorated');
+
+    const overall = recipeScore * .28 + techScore * .22 + bake * .32 + color * .18 + (ctx.decorated ? .03 : 0);
+    const stars = clamp(Math.round(overall * 5 * 2) / 2 - (overall < .3 ? .5 : 0), 0, 5);
+    return {stars, overall, scores: {Recipe: recipeScore, Technique: techScore, Bake: bake, Color: color}, notes};
+  }
+  function colorScore(r) {
+    if (r < .3) return .15; if (r < .45) return .4; if (r < .75) return .75;
+    if (r <= 1.35) return 1; if (r < 1.9) return .65; if (r < 2.8) return .3; return .05;
+  }
+
+  return {composition, bakedColor, calibrate, update, updatePancake, makeCookie, makeCutout, makePanFill, makePancake, makeLoaf,
+    visual, judge, cutterInfo, setPanShape, ROOM, clamp, lerp};
+})();

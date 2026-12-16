@@ -1,0 +1,588 @@
+// builds the 3D kitchen + all objects
+const K = (() => {
+  const TOP = 0.94;          // counter top height
+  const BACK = -1.6;         // back wall z
+  const FRONT = -0.96;       // counter front z
+  let renderer, scene, camera;
+  const pickables = [];
+  const R = {};              // references
+
+  const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+  const views = {
+    title:  {pos: V3(-0.2, 1.75, 1.6),  tgt: V3(0.1, 1.15, -1.3)},
+    prep:   {pos: V3(-1.2, 1.55, 0.0), tgt: V3(-1.2, 0.98, -1.3)},
+    bowl:   {pos: V3(0.08, 1.48, -0.45), tgt: V3(0.08, 0.95, -1.2)},
+    work:   {pos: V3(0.5, 1.62, -0.28),  tgt: V3(0.5, 0.94, -1.22)},
+    stove:  {pos: V3(1.78, 1.62, -0.38), tgt: V3(1.95, 0.94, -1.25)},
+    oven:   {pos: V3(1.78, 0.98, 0.25),  tgt: V3(1.78, 0.42, -1.25)},
+    rack:   {pos: V3(2.62, 1.45, -0.55), tgt: V3(2.62, 0.95, -1.27)},
+  };
+
+  // ---------- helpers ----------
+  function std(color, rough = .6, metal = 0, extra = {}) {
+    return new THREE.MeshStandardMaterial(Object.assign({color, roughness: rough, metalness: metal}, extra));
+  }
+  function mesh(geo, mat, x = 0, y = 0, z = 0, parent) {
+    const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z);
+    m.castShadow = true; m.receiveShadow = true;
+    (parent || scene).add(m); return m;
+  }
+  function box(w, h, d, mat, x, y, z, parent) { return mesh(new THREE.BoxGeometry(w, h, d), mat, x, y, z, parent); }
+  function cyl(rt, rb, h, mat, x, y, z, parent, seg = 32) { return mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat, x, y, z, parent); }
+  function group(x = 0, y = 0, z = 0, parent) { const g = new THREE.Group(); g.position.set(x, y, z); (parent || scene).add(g); return g; }
+  function pick(obj, id, tip) {
+    obj.userData.pick = id; obj.userData.tip = tip;
+    obj.traverse(o => { if (o.isMesh) { o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); } });
+    pickables.push(obj); return obj;
+  }
+  function highlight(obj, on) {
+    if (!obj) return;
+    obj.traverse(o => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
+      if (!m.emissive) return;
+      if (on) { if (m.userData.e0 === undefined) m.userData.e0 = m.emissive.getHex(); m.emissive.setHex(0x3a1a28); }
+      else if (m.userData.e0 !== undefined) m.emissive.setHex(m.userData.e0);
+    }); });
+  }
+
+  // ---------- init ----------
+  function init(el) {
+    THREE.ColorManagement.legacyMode = false;
+    let low = true; try { low = localStorage.getItem('bakehouse-gfx') !== 'high'; } catch (e) {}
+    R.low = low;
+    renderer = new THREE.WebGLRenderer({antialias: !low, preserveDrawingBuffer: true, powerPreference: 'high-performance'});
+    renderer.setPixelRatio(low ? Math.min(devicePixelRatio, 1) * 0.75 : Math.min(devicePixelRatio, 1));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.shadowMap.enabled = !low;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
+    el.appendChild(renderer.domElement);
+
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x1a1214);
+    camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.02, 40);
+    camera.position.copy(views.title.pos); camera.lookAt(views.title.tgt);
+    addEventListener('resize', () => {
+      renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+    });
+
+    envMap(); lights(); room(); counters(); range(); ingredients(); bowlAndScale(); tools(); bakeware(); decor();
+    return {renderer, scene, camera};
+  }
+
+  function envMap() {
+    const pm = new THREE.PMREMGenerator(renderer);
+    const es = new THREE.Scene();
+    const roomM = new THREE.MeshBasicMaterial({color: 0x6a5048, side: THREE.BackSide});
+    const r = new THREE.Mesh(new THREE.BoxGeometry(10, 5, 10), roomM); r.position.y = 2; es.add(r);
+    const panel = (c, x, y, z, w, h, ry = 0, rx = 0) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({color: c, side: THREE.DoubleSide})); p.position.set(x, y, z); p.rotation.set(rx, ry, 0); es.add(p); };
+    panel(0xfff0dd, 0, 4.4, 0, 4, 2, 0, Math.PI / 2);
+    panel(0xb0c4ff, 0, 2, -4.9, 2, 1.5);
+    panel(0xffe0c0, 4.9, 2, 0, 3, 1.5, -Math.PI / 2);
+    panel(0xffe8d8, -4.9, 2, 1, 2, 1.5, Math.PI / 2);
+    const t = pm.fromScene(es, 0.04).texture;
+    scene.environment = t;
+  }
+
+  function lights() {
+    scene.add(new THREE.HemisphereLight(0xfff2e8, 0x3a2a24, 0.85));
+    const mk = (x, z, tx, tz, inten, shadow) => {
+      const s = new THREE.SpotLight(0xffe3c4, inten, 7, 0.95, 0.7, 1.2);
+      s.position.set(x, 2.62, z); s.target.position.set(tx, TOP, tz); scene.add(s, s.target);
+      if (shadow) { s.castShadow = true; s.shadow.mapSize.set(1024, 1024); s.shadow.bias = -0.0004; s.shadow.normalBias = 0.01; }
+      return s;
+    };
+    mk(-1.2, 0.2, -1.2, -1.2, 1.35, false);
+    mk(0.9, 0.2, 0.8, -1.2, 1.45, true);
+    // under-cabinet warm strips
+    // window moonlight
+    // oven interior light
+    R.ovenLight = new THREE.PointLight(0xffb060, 0, 0.9, 2); R.ovenLight.position.set(1.78, 0.7, -1.25); scene.add(R.ovenLight);
+  }
+
+  // ---------- room ----------
+  function room() {
+    const floor = mesh(new THREE.PlaneGeometry(9, 6), std(0xffffff, .55, 0, {map: TX.woodFloor()}), 0, 0, 1.2);
+    floor.rotation.x = -Math.PI / 2;
+    const wallTex = TX.wall([238, 226, 222]);
+    const wm = std(0xffffff, .9, 0, {map: wallTex});
+    const wallPiece = (w, h, x, y) => { const m = mesh(new THREE.PlaneGeometry(w, h), wm, x, y, BACK); m.castShadow = false; };
+    // window opening x -0.8..0.8, y 1.15..2.1
+    wallPiece(3.2, 2.8, -2.4, 1.4); wallPiece(3.2, 2.8, 2.4, 1.4);
+    wallPiece(1.6, 1.15, 0, 0.575); wallPiece(1.6, 0.7, 0, 2.45);
+    const side = (x, ry) => { const m = mesh(new THREE.PlaneGeometry(6, 2.8), wm, x, 1.4, 1.4); m.rotation.y = ry; };
+    side(-4, Math.PI / 2); side(4, -Math.PI / 2);
+    const ceil = mesh(new THREE.PlaneGeometry(9, 6), std(0xf4ece6, .95), 0, 2.8, 1.4); ceil.rotation.x = Math.PI / 2;
+
+    // backsplash tiles (black w/ light grout)
+    const tm = std(0xffffff, .25, 0, {map: TX.tiles()});
+    const sp = (w, h, x, y) => { const t = TX.tiles(); t.repeat.set(w * 4.2, h * 4.2); const m = mesh(new THREE.PlaneGeometry(w, h),
+      std(0xffffff, .22, 0, {map: t}), x, y, BACK + 0.004); m.castShadow = false; };
+    sp(2.4, 0.61, -2.0, TOP + .305); sp(2.4, 0.61, 2.0, TOP + .305); sp(1.6, 0.21, 0, TOP + .105);
+
+    // window
+    const sky = mesh(new THREE.PlaneGeometry(2.4, 1.6), new THREE.MeshBasicMaterial({map: TX.nightSky()}), 0, 1.65, BACK - 0.45);
+    sky.castShadow = sky.receiveShadow = false;
+    const fr = std(0xf7f1ec, .5);
+    box(1.7, 0.06, 0.12, fr, 0, 2.12, BACK + 0.01); box(1.72, 0.04, 0.2, std(0xf7f1ec, .4), 0, 1.15, BACK + 0.04);
+    box(0.06, 1.0, 0.12, fr, -0.82, 1.63, BACK + 0.01); box(0.06, 1.0, 0.12, fr, 0.82, 1.63, BACK + 0.01);
+    box(0.03, 0.95, 0.06, fr, 0, 1.63, BACK + 0.01); box(1.6, 0.03, 0.06, fr, 0, 1.63, BACK + 0.01);
+    const glass = mesh(new THREE.PlaneGeometry(1.6, 0.95), new THREE.MeshPhysicalMaterial({color: 0xffffff, roughness: .05,
+      transmission: 0, transparent: true, opacity: .12, metalness: 0}), 0, 1.63, BACK - 0.01);
+    glass.castShadow = false;
+    // snow outside
+    const N = 500, pos = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) { pos[i * 3] = (Math.random() - .5) * 2.2; pos[i * 3 + 1] = 1.0 + Math.random() * 1.4; pos[i * 3 + 2] = BACK - 0.1 - Math.random() * 0.3; }
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    R.snow = new THREE.Points(sg, new THREE.PointsMaterial({color: 0xffffff, size: 0.012, transparent: true, opacity: .85}));
+    scene.add(R.snow);
+  }
+
+  // ---------- cabinets / counters ----------
+  function counters() {
+    const cabCol = 0x6b1a26; // oxblood
+    const cab = std(0xffffff, .55, 0, {map: TX.paint([70, 16, 26])});
+    const handle = std(0x1c1418, .35, .6);
+    const top = std(0xffffff, .18, 0, {map: TX.marble()});
+    const baseCab = (x0, x1) => {
+      const w = x1 - x0, cx = (x0 + x1) / 2;
+      box(w, 0.1, 0.58, std(0x1c1418, .8), cx, 0.05, (BACK + FRONT) / 2 - 0.02);
+      box(w, TOP - 0.14, 0.6, cab, cx, 0.1 + (TOP - 0.14) / 2, (BACK + FRONT) / 2 - 0.02);
+      const n = Math.max(1, Math.round(w / 0.5)), dw = w / n;
+      for (let i = 0; i < n; i++) {
+        const dx = x0 + dw * (i + .5);
+        box(dw - 0.012, 0.16, 0.02, cab, dx, TOP - 0.13, FRONT + 0.005);
+        box(dw - 0.012, 0.58, 0.02, cab, dx, 0.42, FRONT + 0.005);
+        box(0.12, 0.012, 0.025, handle, dx, TOP - 0.13, FRONT + 0.025);
+        box(0.012, 0.12, 0.025, handle, dx + (i % 2 ? -1 : 1) * (dw / 2 - 0.05), 0.6, FRONT + 0.025);
+      }
+      const t = box(w + 0.02, 0.04, 0.66, top, cx, TOP - 0.02, (BACK + FRONT) / 2 + 0.01);
+      t.material = top.clone(); t.material.map = t.material.map.clone(); t.material.map.needsUpdate = true;
+      t.material.map.repeat.set(w / 2, 0.7);
+    };
+    baseCab(-3.2, 1.4); baseCab(2.16, 3.2);
+    // upper cabinets
+    const up = (x0, x1) => { const w = x1 - x0, cx = (x0 + x1) / 2;
+      box(w, 0.78, 0.34, cab, cx, 1.95, BACK + 0.17);
+      const n = Math.max(1, Math.round(w / 0.5)), dw = w / n;
+      for (let i = 0; i < n; i++) { const dx = x0 + dw * (i + .5);
+        box(dw - 0.012, 0.76, 0.02, cab, dx, 1.95, BACK + 0.345);
+        box(0.012, 0.12, 0.025, handle, dx + (i % 2 ? -1 : 1) * (dw / 2 - 0.05), 1.66, BACK + 0.36); }
+    };
+    up(-3.2, -1.0); up(2.25, 3.2);
+    // fridge
+    const fm = std(0xf6f1ee, .3, .1);
+    box(0.76, 1.85, 0.7, fm, -3.6, 0.93, BACK + 0.36);
+    box(0.74, 0.02, 0.01, std(0xcfc7c2, .4), -3.6, 1.25, BACK + 0.715);
+    box(0.03, 0.4, 0.04, handle, -3.28, 1.5, BACK + 0.74); box(0.03, 0.4, 0.04, handle, -3.28, 0.95, BACK + 0.74);
+  }
+
+  // ---------- range (stove + oven) ----------
+  function range() {
+    const x0 = 1.4, x1 = 2.16, cx = 1.78, w = x1 - x0;
+    const steel = std(0xc9c6c4, .32, .85);
+    const dark = std(0x18161a, .35, .3);
+    R.oven = {};
+    // body sides/back/bottom (hollow cavity visible through door)
+    box(0.02, 0.9, 0.62, steel, x0 + 0.01, 0.47, -1.28); box(0.02, 0.9, 0.62, steel, x1 - 0.01, 0.47, -1.28);
+    box(w, 0.12, 0.62, steel, cx, 0.06, -1.28);
+    box(w, 0.12, 0.04, steel, cx, 0.86, FRONT + 0.0); // control strip
+    // cavity
+    const cav = std(0x2a2628, .7, .2);
+    box(w - 0.04, 0.66, 0.02, cav, cx, 0.46, -1.57); box(w - 0.04, 0.02, 0.58, cav, cx, 0.13, -1.28);
+    box(w - 0.04, 0.02, 0.58, cav, cx, 0.79, -1.28);
+    box(0.02, 0.66, 0.58, cav, x0 + 0.03, 0.46, -1.28); box(0.02, 0.66, 0.58, cav, x1 - 0.03, 0.46, -1.28);
+    // heating element glow (bottom)
+    R.oven.element = mesh(new THREE.TorusGeometry(0.2, 0.006, 8, 40), std(0x331a10, .5, .3, {emissive: 0x000000}), cx, 0.15, -1.28);
+    R.oven.element.rotation.x = Math.PI / 2; R.oven.element.scale.set(1.3, 1, 1);
+    // racks
+    const wire = std(0xbdb8b4, .3, .9);
+    for (let i = 0; i < 9; i++) cyl(0.003, 0.003, 0.54, wire, cx, 0.37, -1.03 - i * 0.065, null, 6).rotation.z = Math.PI / 2;
+    box(0.66, 0.006, 0.006, wire, cx, 0.37, -1.03); box(0.66, 0.006, 0.006, wire, cx, 0.37, -1.55);
+    R.oven.rackY = 0.375; R.oven.center = V3(cx, 0.375, -1.29);
+    // door (hinged at bottom front)
+    const door = group(cx, 0.12, FRONT + 0.02);
+    const glassM = new THREE.MeshPhysicalMaterial({color: 0x221a18, roughness: .05, metalness: .1, transparent: true, opacity: .38});
+    box(w - 0.01, 0.1, 0.035, dark, 0, 0.05, 0, door);
+    box(w - 0.01, 0.13, 0.035, dark, 0, 0.6, 0, door);
+    box(0.11, 0.45, 0.035, dark, -(w / 2 - 0.06), 0.325, 0, door); box(0.11, 0.45, 0.035, dark, (w / 2 - 0.06), 0.325, 0, door);
+    const g = mesh(new THREE.PlaneGeometry(w - 0.22, 0.45), glassM, 0, 0.325, 0.012, door); g.castShadow = false;
+    const hb = cyl(0.012, 0.012, w - 0.12, steel, 0, 0.6, 0.06, door); hb.rotation.z = Math.PI / 2;
+    box(0.02, 0.02, 0.05, steel, -(w / 2 - 0.1), 0.6, 0.035, door); box(0.02, 0.02, 0.05, steel, (w / 2 - 0.1), 0.6, 0.035, door);
+    R.oven.door = pick(door, 'ovenDoor', 'Oven door');
+    // control panel with display
+    const lcd = TX.cv(256, 64); R.oven.lcd = lcd; R.oven.lcdTex = TX.tex(lcd);
+    const lp = mesh(new THREE.PlaneGeometry(0.16, 0.04), new THREE.MeshBasicMaterial({map: R.oven.lcdTex}), cx, 0.86, FRONT + 0.022);
+    lp.castShadow = false;
+    drawOvenLCD('OFF', '');
+    // cooktop
+    box(w, 0.025, 0.62, std(0x121014, .12, .2), cx, TOP - 0.012, -1.28);
+    R.burners = [];
+    const bpos = [[cx - 0.18, -1.12], [cx + 0.18, -1.12], [cx - 0.18, -1.43], [cx + 0.18, -1.43]];
+    bpos.forEach(([bx, bz], i) => {
+      const r = i < 2 ? 0.1 : 0.075;
+      const ring = mesh(new THREE.TorusGeometry(r, 0.006, 8, 48), std(0x301810, .6, .1, {emissive: 0x000000}), bx, TOP + 0.002, bz);
+      ring.rotation.x = Math.PI / 2;
+      const ring2 = mesh(new THREE.TorusGeometry(r * .6, 0.005, 8, 40), ring.material, bx, TOP + 0.002, bz); ring2.rotation.x = Math.PI / 2;
+      R.burners.push(ring);
+    });
+    // knobs
+    R.knobs = [];
+    for (let i = 0; i < 4; i++) {
+      const k = cyl(0.018, 0.02, 0.025, dark, cx - 0.27 + i * 0.07 + (i > 1 ? 0.27 : 0), 0.86, FRONT + 0.03, null, 20);
+      k.rotation.x = Math.PI / 2; R.knobs.push(k);
+    }
+    // hood
+    const hood = std(0xc9c6c4, .35, .8);
+    box(0.8, 0.16, 0.48, hood, cx, 1.62, BACK + 0.24);
+    const hc = cyl(0.12, 0.2, 0.5, hood, cx, 1.95, BACK + 0.2, null, 4); hc.rotation.y = Math.PI / 4; hc.scale.set(1.6, 1, 0.9);
+  }
+
+  function drawOvenLCD(main, sub, hot) {
+    const c = R.oven.lcd, g = c.getContext('2d');
+    g.fillStyle = '#0c0f0d'; g.fillRect(0, 0, 256, 64);
+    g.fillStyle = hot ? '#ff8a4a' : '#7df0a0'; g.font = '700 34px Courier New, monospace'; g.textAlign = 'left'; g.textBaseline = 'middle';
+    g.fillText(main, 14, 33);
+    g.textAlign = 'right'; g.font = '700 24px Courier New, monospace'; g.fillText(sub, 244, 33);
+    R.oven.lcdTex.needsUpdate = true;
+  }
+
+  // ---------- ingredients ----------
+  function ingredients() {
+    R.ing = {};
+    const place = {
+      // back row (z -1.42)
+      flour: [-1.72, -1.42], sugar: [-1.54, -1.42], brown_sugar: [-1.37, -1.42], cocoa: [-1.22, -1.43], chips: [-1.08, -1.42],
+      milk: [-0.92, -1.43], oil: [-0.78, -1.44], water: [-0.64, -1.43], molasses: [-0.5, -1.44],
+      // front row (z -1.13)
+      butter: [-1.7, -1.13], egg: [-1.45, -1.12], vanilla: [-1.25, -1.12], baking_soda: [-1.12, -1.12], baking_powder: [-0.99, -1.12],
+      salt: [-0.87, -1.12], yeast: [-0.76, -1.1], cinnamon: [-0.66, -1.1], ginger: [-0.56, -1.1],
+    };
+    const lab = (text, bg, fg, extra = {}) => std(0xffffff, .65, 0, {map: TX.label(Object.assign({text, bg, fg}, extra))});
+    const plain = c => std(c, .6);
+    const boxPkg = (id, w, h, d, labelMat, sideCol, topCol) => {
+      const [x, z] = place[id]; const g = group(x, TOP, z);
+      const side = plain(sideCol), topm = plain(topCol || sideCol);
+      const b = mesh(new THREE.BoxGeometry(w, h, d), [side, side, topm, topm, labelMat, side], 0, h / 2, 0, g);
+      return g;
+    };
+    const bag = (id, w, h, d, text, bg, fg, band) => {
+      const g = boxPkg(id, w, h, d, lab(text, bg, fg, {band, w: 256, h: 384, size: 54}), bg);
+      // folded top
+      const f = box(w * .96, 0.03, d * .55, plain(bg), 0, h + 0.012, 0, g); f.rotation.x = 0.1;
+      return g;
+    };
+    const can = (id, r, h, text, bg, fg, lidCol, opt = {}) => {
+      const [x, z] = place[id]; const g = group(x, TOP, z);
+      const lm = lab(text, bg, fg, Object.assign({w: 512, h: 256, size: 64}, opt));
+      lm.map.wrapS = THREE.RepeatWrapping; lm.map.repeat.x = 1; lm.map.offset.x = 0.25;
+      mesh(new THREE.CylinderGeometry(r, r, h, 36, 1, false), [lm, plain(lidCol), plain(lidCol)], 0, h / 2, 0, g);
+      cyl(r * 1.02, r * 1.02, 0.012, std(lidCol, .4, .3), 0, h + 0.006, 0, g);
+      return g;
+    };
+    const bottle = (id, r, h, neckR, text, bg, fg, glassCol, liquidCol, capCol) => {
+      const [x, z] = place[id]; const g = group(x, TOP, z);
+      const gm = new THREE.MeshPhysicalMaterial({color: glassCol, roughness: .1, metalness: 0, transparent: true, opacity: .55});
+      mesh(new THREE.CylinderGeometry(r, r, h, 32), gm, 0, h / 2, 0, g);
+      if (liquidCol) mesh(new THREE.CylinderGeometry(r * .92, r * .92, h * .78, 32), std(liquidCol, .2), 0, h * .4, 0, g);
+      mesh(new THREE.CylinderGeometry(neckR, r, h * .22, 32), gm, 0, h + h * .11, 0, g);
+      cyl(neckR * 1.1, neckR * 1.1, h * .12, std(capCol, .4), 0, h * 1.28, 0, g);
+      if (text) { const lm = lab(text, bg, fg, {w: 512, h: 256, size: 70}); lm.map.offset.x = .25; lm.map.wrapS = THREE.RepeatWrapping;
+        const l = mesh(new THREE.CylinderGeometry(r * 1.01, r * 1.01, h * .45, 32, 1, true), lm, 0, h * .45, 0, g); }
+      return g;
+    };
+
+    R.ing.flour = bag('flour', 0.15, 0.24, 0.09, 'FLOUR', '#f4f0e8', '#2a4f8a', '#cfdcf0');
+    R.ing.sugar = bag('sugar', 0.14, 0.22, 0.085, 'SUGAR', '#fbfbfb', '#d23e6e', '#f8d2df');
+    R.ing.brown_sugar = bag('brown_sugar', 0.13, 0.2, 0.08, 'BROWN\nSUGAR', '#c79a68', '#3a2112', '#e7cfa8');
+    R.ing.cocoa = can('cocoa', 0.045, 0.13, 'COCOA', '#5a3322', '#f3e2c8', 0xc0a070);
+    R.ing.chips = bag('chips', 0.12, 0.18, 0.05, 'CHOC\nCHIPS', '#3a2113', '#ffd34a', '#5a3622');
+    // milk jug
+    { const [x, z] = place.milk; const g = group(x, TOP, z);
+      const lm = lab('MILK', '#ffffff', '#3a6fb8', {band: '#dbe8f8', w: 256, h: 384});
+      const wm = std(0xfbfbf8, .35);
+      mesh(new THREE.BoxGeometry(0.1, 0.2, 0.1), [wm, wm, wm, wm, lm, wm], 0, 0.1, 0, g);
+      mesh(new THREE.CylinderGeometry(0.025, 0.05, 0.05, 20), wm, 0, 0.225, 0, g);
+      cyl(0.026, 0.026, 0.02, std(0x3a6fb8, .4), 0, 0.26, 0, g);
+      R.ing.milk = g; }
+    R.ing.oil = bottle('oil', 0.035, 0.2, 0.014, 'OIL', '#f6e7a8', '#6b5a10', 0xfff3b0, 0xe8c94f, 0xe8c94f);
+    // water pitcher
+    { const [x, z] = place.water; const g = group(x, TOP, z);
+      const gm = new THREE.MeshPhysicalMaterial({color: 0xffffff, roughness: .05, transparent: true, opacity: .3});
+      mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.18, 32, 1, true), gm, 0, 0.09, 0, g);
+      mesh(new THREE.CylinderGeometry(0.05, 0.046, 0.13, 32), new THREE.MeshPhysicalMaterial({color: 0xbfe0f0, roughness: .05, transparent: true, opacity: .45}), 0, 0.068, 0, g);
+      const h = mesh(new THREE.TorusGeometry(0.04, 0.008, 8, 20, Math.PI), gm, 0.055, 0.1, 0, g); h.rotation.z = -Math.PI / 2;
+      R.ing.water = g; }
+    R.ing.molasses = can('molasses', 0.04, 0.12, 'MOLASSES', '#f0e0b0', '#4a2008', 0x2b1408);
+    // butter dish
+    { const [x, z] = place.butter; const g = group(x, TOP, z);
+      const dish = cyl(0.09, 0.08, 0.012, std(0xffffff, .2), 0, 0.006, 0, g); dish.scale.z = .6;
+      R.butterBlock = box(0.12, 0.034, 0.045, std(0xf6dd86, .45), 0, 0.03, 0, g);
+      R.ing.butter = g; }
+    // egg carton
+    { const [x, z] = place.egg; const g = group(x, TOP, z);
+      box(0.2, 0.04, 0.1, std(0xc9c0b4, .95), 0, 0.02, 0, g);
+      R.eggs = [];
+      const em = std(0xf3e8da, .55);
+      for (let i = 0; i < 6; i++) { const e = mesh(new THREE.SphereGeometry(0.022, 20, 14), em, -0.075 + (i % 3) * 0.075 * 0.75 + (i % 3) * 0.02, 0.055, i < 3 ? -0.022 : 0.022, g);
+        e.position.x = -0.06 + (i % 3) * 0.06; e.scale.y = 1.3; R.eggs.push(e); }
+      R.ing.egg = g; }
+    // bananas
+    { const g = group(-0.4, TOP, -1.16); R.bananas = [];
+      const bm = std(0xf2d24a, .5), tip = std(0x3a2a14, .7);
+      for (let i = 0; i < 3; i++) { const b = mesh(new THREE.TorusGeometry(0.07, 0.016, 10, 24, 1.9), bm, 0, 0.018 + i * 0.012, i * 0.012 - 0.012, g);
+        b.rotation.set(-Math.PI / 2, 0, 0.7 + i * 0.12); b.scale.set(1, 1, 0.85);
+        const c = mesh(new THREE.SphereGeometry(0.008, 8, 6), tip, Math.cos(0) * 0.07, 0, 0, b); R.bananas.push(b); }
+      R.ing.banana = g; }
+    R.ing.vanilla = bottle('vanilla', 0.02, 0.08, 0.009, 'VANILLA', '#f2e6d0', '#4a2a14', 0x5a3018, null, 0x222222);
+    R.ing.baking_soda = boxPkg('baking_soda', 0.07, 0.1, 0.045, lab('BAKING\nSODA', '#f07a1a', '#ffffff', {w: 256, h: 384, size: 56}), '#f07a1a');
+    R.ing.baking_powder = can('baking_powder', 0.035, 0.1, 'BAKING\nPOWDER', '#d6303a', '#ffffff', 0xd6303a, {size: 52});
+    R.ing.salt = can('salt', 0.035, 0.12, 'SALT', '#2c63b8', '#ffffff', 0x2c63b8);
+    R.ing.yeast = can('yeast', 0.03, 0.06, 'YEAST', '#f6c64a', '#7a3a10', 0x7a3a10);
+    R.ing.cinnamon = bottle('cinnamon', 0.022, 0.08, 0.02, 'CINNAMON', '#ffffff', '#8a4d24', 0xffffff, 0x8a4d24, 0x2b1d22);
+    R.ing.ginger = bottle('ginger', 0.022, 0.08, 0.02, 'GINGER', '#ffffff', '#a07030', 0xffffff, 0xc49a4f, 0x2b1d22);
+
+    for (const id in R.ing) {
+      const g = R.ing[id];
+      g.userData.home = g.position.clone(); g.userData.homeRot = g.rotation.clone();
+      pick(g, 'ing:' + id, ING[id].name);
+    }
+  }
+
+  // ---------- bowl + scale ----------
+  const BOWL_POS = V3(0.08, TOP + 0.026, -1.2);
+  const inner = [[0.06, 0.012], [0.068, 0.016], [0.10, 0.05], [0.13, 0.10], [0.142, 0.124]];
+  function bowlR(y) {
+    if (y <= inner[0][1]) return inner[0][0];
+    for (let i = 1; i < inner.length; i++) if (y <= inner[i][1]) {
+      const [r0, y0] = inner[i - 1], [r1, y1] = inner[i]; return r0 + (r1 - r0) * (y - y0) / (y1 - y0);
+    }
+    return inner[inner.length - 1][0];
+  }
+  // volume (ml) -> fill height
+  const volTable = [];
+  (() => { let v = 0; const dy = 0.0005; for (let y = 0.012; y <= 0.124; y += dy) { const r = bowlR(y); v += Math.PI * r * r * dy * 1e6; volTable.push([y, v]); } })();
+  function fillHeight(ml) {
+    for (const [y, v] of volTable) if (v >= ml) return y;
+    return 0.124;
+  }
+
+  function bowlAndScale() {
+    // scale
+    const sg = group(BOWL_POS.x, TOP, BOWL_POS.z);
+    box(0.24, 0.022, 0.24, std(0x1e1a1c, .3, .2), 0, 0.011, 0, sg);
+    box(0.2, 0.004, 0.2, std(0xd8d4d2, .25, .8), 0, 0.024, 0, sg);
+    const lcd = TX.cv(256, 80); R.scaleLCD = lcd; R.scaleTex = TX.tex(lcd);
+    const lp = mesh(new THREE.PlaneGeometry(0.1, 0.03), new THREE.MeshBasicMaterial({map: R.scaleTex}), 0, 0.012, 0.1205, sg);
+    lp.castShadow = false;
+    const btn = cyl(0.008, 0.008, 0.006, std(0x7a1f2e, .4), 0.08, 0.012, 0.121, sg, 16); btn.rotation.x = Math.PI / 2;
+    R.scale = pick(sg, 'scale', 'Scale — tare');
+    drawScale(0);
+
+    // bowl
+    const pts = [[0, 0], [0.06, 0], [0.075, 0.01], [0.11, 0.05], [0.14, 0.10], [0.152, 0.126], [0.149, 0.131], [0.143, 0.125],
+      [0.13, 0.10], [0.10, 0.05], [0.068, 0.016], [0.06, 0.012], [0, 0.012]].map(([r, y]) => new THREE.Vector2(r, y));
+    const bg = group(BOWL_POS.x, BOWL_POS.y, BOWL_POS.z);
+    const bm = std(0xf3ebe4, .18, 0, {side: THREE.DoubleSide});
+    mesh(new THREE.LatheGeometry(pts, 64), bm, 0, 0, 0, bg);
+    R.bowl = pick(bg, 'bowl', 'Bowl');
+    R.bowlHome = bg.position.clone();
+
+    // contents
+    const cg = group(0, 0, 0, bg); R.contents = cg;
+    R.surfMat = std(0xf2ede1, .7, 0, {bumpMap: TX.lumps(.04), bumpScale: 0.002});
+    R.surface = mesh(new THREE.CircleGeometry(1, 48), R.surfMat, 0, 0.02, 0, cg);
+    R.surface.rotation.x = -Math.PI / 2; R.surface.visible = false; R.surface.castShadow = false;
+    // dough ball (lumpy sphere)
+    const dg = new THREE.SphereGeometry(1, 48, 32), p = dg.attributes.position;
+    for (let i = 0; i < p.count; i++) { const v = V3(p.getX(i), p.getY(i), p.getZ(i));
+      const n = TX.fbm(v.x * 2 + 5, v.y * 2 + v.z * 1.7, 3); v.multiplyScalar(0.9 + n * 0.22); p.setXYZ(i, v.x, v.y, v.z); }
+    dg.computeVertexNormals(); R.doughGeo = dg;
+    R.doughMat = std(0xe8d8b8, .72, 0, {bumpMap: TX.lumps(.06), bumpScale: 0.003});
+    R.doughBall = mesh(dg, R.doughMat, 0, 0.05, 0, cg); R.doughBall.visible = false;
+    R.blobs = group(0, 0, 0, cg);
+    // pour particles
+    const N = 600, pos = new Float32Array(N * 3);
+    const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    R.pour = {N, pos, vel: new Float32Array(N * 3), life: new Float32Array(N), geo: pg, next: 0,
+      pts: new THREE.Points(pg, new THREE.PointsMaterial({color: 0xffffff, size: 0.007, transparent: true, opacity: .95}))};
+    R.pour.pts.frustumCulled = false; scene.add(R.pour.pts);
+    for (let i = 0; i < N; i++) pos[i * 3 + 1] = -10;
+  }
+
+  function drawScale(g, unit = 'g') {
+    const c = R.scaleLCD, x = c.getContext('2d');
+    x.fillStyle = '#a9c1a2'; x.fillRect(0, 0, 256, 80);
+    x.fillStyle = '#1d2a1c'; x.font = '700 54px Courier New, monospace'; x.textAlign = 'right'; x.textBaseline = 'middle';
+    x.fillText(unit === 'oz' ? Math.max(0, g).toFixed(1) : String(Math.round(g)), 205, 42); x.font = '700 30px Courier New, monospace'; x.fillText(unit, 245, 48);
+    R.scaleTex.needsUpdate = true;
+  }
+
+  // ---------- tools ----------
+  function tools() {
+    R.tools = {};
+    const crock = group(0.42, TOP, -1.46);
+    cyl(0.06, 0.055, 0.14, std(0x2b1d22, .3), 0, 0.07, 0, crock);
+    // whisk
+    const wk = group(0.42, TOP + 0.05, -1.46);
+    cyl(0.012, 0.012, 0.13, std(0x7a1f2e, .4), 0, 0.12, 0, wk);
+    const wire = std(0xdad6d4, .25, .9);
+    for (let i = 0; i < 6; i++) { const t = mesh(new THREE.TorusGeometry(0.03, 0.0012, 4, 32), wire, 0, -0.005, 0, wk);
+      t.scale.set(1, 2.4, 1); t.rotation.y = i * Math.PI / 6; }
+    wk.rotation.z = 0.25; R.tools.whisk = pick(wk, 'tool:whisk', 'Whisk');
+    // spatula
+    const sp = group(0.44, TOP + 0.05, -1.44);
+    cyl(0.008, 0.008, 0.2, std(0xffffff, .4), 0, 0.12, 0, sp);
+    const blade = box(0.055, 0.075, 0.008, std(0x7a1f2e, .55), 0, 0.0, 0, sp);
+    sp.rotation.z = -0.3; R.tools.spatula = pick(sp, 'tool:spatula', 'Spatula');
+    // hand mixer
+    const mx = group(0.6, TOP, -1.36);
+    const body = box(0.16, 0.07, 0.07, std(0xf7f1ec, .3), 0, 0.12, 0, mx);
+    box(0.12, 0.025, 0.04, std(0xf7f1ec, .3), -0.01, 0.17, 0, mx);
+    box(0.03, 0.05, 0.03, std(0xf7f1ec, .3), -0.06, 0.15, 0, mx);
+    const beat = std(0xdad6d4, .25, .9);
+    [-0.02, 0.03].forEach(bx => { cyl(0.003, 0.003, 0.08, beat, bx, 0.045, 0, mx, 6);
+      const b = mesh(new THREE.SphereGeometry(0.014, 10, 8), new THREE.MeshStandardMaterial({color: 0xdad6d4, metalness: .9, roughness: .25, wireframe: true}), bx, 0.01, 0, mx); b.scale.y = 1.5; });
+    R.tools.mixer = pick(mx, 'tool:mixer', 'Hand mixer');
+    for (const k in R.tools) R.tools[k].userData.home = R.tools[k].position.clone(), R.tools[k].userData.homeRot = R.tools[k].rotation.clone();
+    // rolling pin
+    const rp = group(0.9, TOP + 0.03, -1.47);
+    cyl(0.028, 0.028, 0.26, std(0xd4a878, .55), 0, 0, 0, rp).rotation.z = Math.PI / 2;
+    [-1, 1].forEach(s => cyl(0.012, 0.014, 0.07, std(0xb88a58, .5), s * 0.165, 0, 0, rp).rotation.z = Math.PI / 2);
+    R.pin = rp; rp.userData.home = rp.position.clone();
+  }
+
+  // ---------- bakeware ----------
+  function bakeware() {
+    const metal = std(0xb8b4b2, .38, .85);
+    // baking sheet
+    const tr = group(0.9, TOP, -1.2);
+    box(0.46, 0.008, 0.33, metal, 0, 0.004, 0, tr);
+    [[0, .165], [0, -.165]].forEach(([x, z]) => box(0.46, 0.018, 0.008, metal, x, 0.012, z, tr));
+    [[.23, 0], [-.23, 0]].forEach(([x, z]) => box(0.008, 0.018, 0.33, metal, x, 0.012, z, tr));
+    const parch = mesh(new THREE.PlaneGeometry(0.44, 0.31), std(0xffffff, .85, 0, {map: TX.parchment()}), 0, 0.0085, 0, tr);
+    parch.rotation.x = -Math.PI / 2; parch.castShadow = false;
+    R.trayItems = group(0, 0.009, 0, tr);
+    R.tray = pick(tr, 'tray', 'Baking sheet'); tr.visible = false;
+    R.trayHome = tr.position.clone();
+
+    // pans: square 8in, round 9in, loaf 9x5
+    const dk = std(0x5a5658, .45, .7);
+    R.pans = {};
+    const sq = group(0.85, TOP, -1.2);
+    { const s = 0.203, h = 0.05; box(s, 0.004, s, dk, 0, 0.002, 0, sq);
+      [[0, s / 2], [0, -s / 2]].forEach(([x, z]) => box(s + 0.006, h, 0.004, dk, x, h / 2, z, sq));
+      [[s / 2, 0], [-s / 2, 0]].forEach(([x, z]) => box(0.004, h, s, dk, x, h / 2, z, sq));
+      sq.userData.area = s * s * 1e4; sq.userData.shape = 'square'; sq.userData.size = s; sq.userData.h = h; }
+    const rd = group(0.85, TOP, -1.2);
+    { const r = 0.115, h = 0.05;
+      cyl(r, r, 0.004, dk, 0, 0.002, 0, rd, 48);
+      mesh(new THREE.CylinderGeometry(r, r, h, 48, 1, true), std(0x5a5658, .45, .7, {side: THREE.DoubleSide}), 0, h / 2, 0, rd);
+      rd.userData.area = Math.PI * r * r * 1e4; rd.userData.shape = 'round'; rd.userData.size = r; rd.userData.h = h; }
+    const lf = group(0.85, TOP, -1.2);
+    { const w = 0.229, d = 0.127, h = 0.07; box(w, 0.004, d, dk, 0, 0.002, 0, lf);
+      [[0, d / 2], [0, -d / 2]].forEach(([x, z]) => box(w + 0.006, h, 0.004, dk, x, h / 2, z, lf));
+      [[w / 2, 0], [-w / 2, 0]].forEach(([x, z]) => box(0.004, h, d, dk, x, h / 2, z, lf));
+      lf.userData.area = w * d * 1e4; lf.userData.shape = 'loaf'; lf.userData.w = w; lf.userData.d = d; lf.userData.h = h; }
+    R.pans = {square: sq, round: rd, loaf: lf};
+    for (const k in R.pans) { const p = R.pans[k]; p.visible = false; p.userData.home = p.position.clone();
+      p.userData.fill = group(0, 0, 0, p); pick(p, 'pan', 'Pan'); }
+
+    // skillet on front-left burner
+    const sk = group(1.6, TOP + 0.004, -1.12);
+    const prof = [[0, 0], [0.12, 0], [0.13, 0.008], [0.145, 0.035], [0.14, 0.036], [0.125, 0.009], [0.115, 0.006], [0, 0.006]].map(([r, y]) => new THREE.Vector2(r, y));
+    mesh(new THREE.LatheGeometry(prof, 64), std(0x222024, .45, .6, {side: THREE.DoubleSide}), 0, 0, 0, sk);
+    const hdl = box(0.16, 0.014, 0.026, std(0x1a1416, .6), 0.21, 0.03, 0, sk); hdl.rotation.z = 0.12;
+    R.skilletTop = mesh(new THREE.CircleGeometry(0.118, 48), std(0x2a2628, .35, .55), 0, 0.0065, 0, sk);
+    R.skilletTop.rotation.x = -Math.PI / 2; R.skilletTop.castShadow = false;
+    R.skillet = pick(sk, 'skillet', 'Skillet'); sk.visible = false;
+    R.pancakeGroup = group(0, 0.007, 0, sk);
+
+    // plate (for pancakes / results)
+    const pl = group(2.62, TOP, -1.22);
+    const pp = [[0, 0], [0.07, 0], [0.075, 0.004], [0.12, 0.014], [0.122, 0.018], [0.118, 0.018], [0.07, 0.008], [0, 0.008]].map(([r, y]) => new THREE.Vector2(r, y));
+    mesh(new THREE.LatheGeometry(pp, 64), std(0xffffff, .15, 0, {side: THREE.DoubleSide}), 0, 0, 0, pl);
+    R.plate = pl; pl.visible = false; R.plateItems = group(0, 0.009, 0, pl);
+
+    // cooling rack spot
+    const rk = group(2.62, TOP, -1.25);
+    const wire = std(0xc8c4c2, .3, .9);
+    for (let i = 0; i < 12; i++) cyl(0.002, 0.002, 0.34, wire, -0.22 + i * 0.04, 0.025, 0, rk, 5).rotation.x = Math.PI / 2;
+    for (let i = 0; i < 9; i++) cyl(0.002, 0.002, 0.46, wire, 0, 0.026, -0.16 + i * 0.04, rk, 5).rotation.z = Math.PI / 2;
+    [[-.22, -.16], [.22, -.16], [-.22, .16], [.22, .16]].forEach(([x, z]) => cyl(0.003, 0.003, 0.025, wire, x, 0.0125, z, rk, 5));
+    R.rack = rk; rk.visible = false;
+
+    // floured counter work surface (cutouts / kneading)
+    R.dough = group(0.2, TOP, -1.2);
+    R.doughDisc = mesh(new THREE.CylinderGeometry(1, 1, 1, 64), std(0xe8d8b8, .75, 0, {bumpMap: TX.lumps(.05), bumpScale: 0.002}), 0, 0.5, 0, R.dough);
+    R.dust = mesh(new THREE.CircleGeometry(0.22, 40), std(0xfaf7f0, 1, 0, {transparent: true, opacity: .0}), 0, 0.0015, 0, R.dough);
+    R.dust.rotation.x = -Math.PI / 2; R.dust.castShadow = false;
+    pick(R.dough, 'dough', 'Dough'); R.dough.visible = false;
+
+    // proof towel
+    R.towel = mesh(new THREE.PlaneGeometry(0.34, 0.34, 12, 12), std(0xffffff, .9, 0, {map: TX.towel(), side: THREE.DoubleSide}), 0.85, TOP + 0.13, -1.2);
+    R.towel.rotation.x = -Math.PI / 2; R.towel.visible = false;
+  }
+
+  // ---------- decor ----------
+  function decor() {
+    // string lights around window
+    const cols = [0xff4d6d, 0xffd24a, 0x5ad18a, 0x6ab8ff, 0xff9ad0];
+    R.bulbs = [];
+    const path = [];
+    for (let i = 0; i <= 16; i++) path.push([-0.86 + i * 0.1075, 2.17 - Math.sin(i / 16 * Math.PI * 4) * 0.025]);
+    for (let i = 1; i <= 8; i++) path.push([0.88, 2.17 - i * 0.1]);
+    for (let i = 1; i <= 8; i++) path.unshift([-0.88, 2.17 - i * 0.1]);
+    path.forEach(([x, y], i) => {
+      const c = cols[i % cols.length];
+      const b = mesh(new THREE.SphereGeometry(0.011, 10, 8), new THREE.MeshStandardMaterial({color: c, emissive: c, emissiveIntensity: 2.2, roughness: .3}), x, y, BACK + 0.06);
+      b.scale.y = 1.4; b.castShadow = false; R.bulbs.push(b);
+    });
+    // little tree on right counter
+    const tg = group(3.0, TOP, -1.42);
+    cyl(0.04, 0.035, 0.06, std(0x7a1f2e, .5), 0, 0.03, 0, tg);
+    cyl(0.01, 0.01, 0.04, std(0x6a4a30, .8), 0, 0.08, 0, tg);
+    const tm = std(0x1f5a3a, .85);
+    [[0.11, 0.14, 0.15], [0.085, 0.12, 0.23], [0.06, 0.1, 0.3]].forEach(([r, h, y]) => {
+      const c = mesh(new THREE.ConeGeometry(r, h, 24), tm, 0, y, 0, tg); });
+    const star = mesh(new THREE.OctahedronGeometry(0.018), new THREE.MeshStandardMaterial({color: 0xffd24a, emissive: 0xffb020, emissiveIntensity: 1.5}), 0, 0.37, 0, tg);
+    for (let i = 0; i < 14; i++) { const a = i * 2.4, y = 0.12 + i * 0.016, r = 0.105 - i * 0.0055;
+      const c = cols[i % cols.length];
+      const b = mesh(new THREE.SphereGeometry(0.007, 8, 6), new THREE.MeshStandardMaterial({color: c, emissive: c, emissiveIntensity: 2}), Math.cos(a) * r, y, Math.sin(a) * r, tg);
+      R.bulbs.push(b); }
+    // utensil jar + plant on left
+    const pot = group(-2.75, TOP, -1.45);
+    cyl(0.05, 0.04, 0.09, std(0x2b1d22, .4), 0, 0.045, 0, pot);
+    for (let i = 0; i < 7; i++) { const l = mesh(new THREE.SphereGeometry(0.03, 10, 8), std(0x3f7a4a, .7), Math.cos(i) * 0.03, 0.11 + (i % 3) * 0.02, Math.sin(i) * 0.03, pot); l.scale.set(1, .5, 1.6); l.rotation.y = i; }
+    // cookbook stand
+    const cb = box(0.18, 0.24, 0.025, std(0x7a1f2e, .6), -2.95, TOP + 0.12, -1.48); cb.rotation.x = -0.25;
+    // dish towel on oven handle
+    const tw = mesh(new THREE.PlaneGeometry(0.16, 0.26), std(0xffffff, .9, 0, {map: TX.towel(), side: THREE.DoubleSide}), -0.1, 0.48, 0.075, R.oven.door);
+    // rug
+    const rug = mesh(new THREE.PlaneGeometry(1.6, 0.7), std(0xffffff, .95, 0, {map: TX.towel('#1a1214', '#6b1a26')}), 0, 0.003, -0.4);
+    rug.rotation.x = -Math.PI / 2; rug.castShadow = false;
+  }
+
+  // ---------- raycast ----------
+  const ray = new THREE.Raycaster(), mv = new THREE.Vector2();
+  function pickAt(x, y) {
+    mv.set(x / innerWidth * 2 - 1, -y / innerHeight * 2 + 1);
+    ray.setFromCamera(mv, camera);
+    const hits = ray.intersectObjects(pickables.filter(p => p.visible), true);
+    for (const h of hits) { let o = h.object; let vis = true;
+      while (o) { if (!o.visible) vis = false; if (o.userData.pick) return vis ? {obj: o, point: h.point, id: o.userData.pick} : null; o = o.parent; } }
+    return null;
+  }
+  function rayPlane(x, y, planeY) {
+    mv.set(x / innerWidth * 2 - 1, -y / innerHeight * 2 + 1);
+    ray.setFromCamera(mv, camera);
+    const p = new THREE.Plane(V3(0, 1, 0), -planeY), out = V3();
+    return ray.ray.intersectPlane(p, out) ? out : null;
+  }
+
+  return {init, views, R, TOP, BACK, FRONT, pickAt, rayPlane, highlight, drawScale, drawOvenLCD, bowlR, fillHeight,
+    std, mesh, box, cyl, group, pick, BOWL_POS, get camera() { return camera; }, get scene() { return scene; }, get renderer() { return renderer; }};
+})();

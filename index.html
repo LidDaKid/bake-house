@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bake House</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="view"></div>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div id="topbar">
+    <button id="btnMenu" class="chip">Menu</button>
+    <div id="phases"></div>
+    <div id="clockBox">
+      <span id="clock">0:00</span>
+      <div id="speeds"></div>
+      <button id="btnUnits" class="chip">US</button>
+      <button id="btnGfx" class="chip">High gfx</button>
+      <button id="btnSound" class="chip">Sound on</button>
+    </div>
+  </div>
+
+  <div id="recipeCard" class="panel">
+    <div class="rc-head"><span id="rcTitle"></span><button id="rcToggle" class="mini">–</button></div>
+    <div id="rcBody">
+      <table id="rcIng"></table>
+      <ol id="rcSteps"></ol>
+    </div>
+  </div>
+
+  <div id="readouts" class="panel"></div>
+  <div id="views"></div>
+  <div id="actions"></div>
+  <div id="toast"></div>
+  <div id="tip"></div>
+</div>
+
+<!-- Title -->
+<div id="title" class="screen">
+  <div class="title-card">
+    <h1>Bake House</h1>
+    <div id="recipeGrid"></div>
+    <div class="row">
+      <button id="btnFree" class="big alt">Free Bake</button>
+    </div>
+  </div>
+</div>
+
+<!-- Results -->
+<div id="results" class="screen hidden">
+  <div class="res-card panel">
+    <div id="resName"></div>
+    <div id="resStars"></div>
+    <div id="resVerdict"></div>
+    <div id="resBars"></div>
+    <ul id="resNotes"></ul>
+    <div class="row">
+      <button id="btnDecorate" class="big alt hidden">Decorate</button>
+      <button id="btnLook" class="big alt">Look</button>
+      <button id="btnPic" class="big alt">Save Pic</button>
+      <button id="btnAgain" class="big">Bake Again</button>
+      <button id="btnHome" class="big alt">Menu</button>
+    </div>
+  </div>
+</div>
+<button id="btnBackRes" class="big hidden">Results</button>
+
+<!-- Decorate -->
+<div id="decorate" class="screen hidden">
+  <div class="deco-wrap panel">
+    <canvas id="decoCanvas" width="640" height="640"></canvas>
+    <div class="deco-side">
+      <div id="decoColors"></div>
+      <div class="row tight">
+        <button class="chip" data-size="4">Thin</button>
+        <button class="chip on" data-size="8">Med</button>
+        <button class="chip" data-size="14">Thick</button>
+      </div>
+      <div class="row tight">
+        <button id="decoFlood" class="chip">Flood</button>
+        <button id="decoSprinkle" class="chip">Sprinkles</button>
+        <button id="decoDots" class="chip">Candy Dots</button>
+        <button id="decoClear" class="chip">Clear</button>
+      </div>
+      <div class="row tight">
+        <button id="decoPrev" class="chip">‹</button>
+        <span id="decoIdx"></span>
+        <button id="decoNext" class="chip">›</button>
+      </div>
+      <button id="decoDone" class="big">Done</button>
+    </div>
+  </div>
+</div>
+
+<div id="loading" class="screen"><div class="spinner"></div></div>
+
+<script src="js/three.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/textures.js"></script>
+<script src="js/kitchen.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/sfx.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
