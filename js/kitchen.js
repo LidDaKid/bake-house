@@ -50,8 +50,9 @@ const K = (() => {
   // ---------- init ----------
   function init(el) {
     THREE.ColorManagement.legacyMode = false;
-    let low = true; try { low = localStorage.getItem('bakehouse-gfx') !== 'high'; } catch (e) {}
-    R.low = low;
+    let gfx = 'low'; try { gfx = localStorage.getItem('bakehouse-gfx') || 'low'; } catch (e) {}
+    if (!['low', 'med', 'high'].includes(gfx)) gfx = 'low';
+    const low = gfx === 'low'; R.low = low; R.gfx = gfx;
     renderer = new THREE.WebGLRenderer({antialias: !low, preserveDrawingBuffer: true, powerPreference: 'high-performance'});
     renderer.setPixelRatio(low ? Math.min(devicePixelRatio, 1) * 0.75 : Math.min(devicePixelRatio, 1));
     renderer.setSize(innerWidth, innerHeight);
@@ -72,6 +73,7 @@ const K = (() => {
     });
 
     envMap(); lights(); room(); counters(); range(); ingredients(); bowlAndScale(); tools(); bakeware(); decor();
+    addContacts();
     return {renderer, scene, camera};
   }
 
@@ -95,7 +97,7 @@ const K = (() => {
     const mk = (x, z, tx, tz, inten, shadow) => {
       const s = new THREE.SpotLight(0xffe3c4, inten, 7, 0.95, 0.7, 1.2);
       s.position.set(x, 2.62, z); s.target.position.set(tx, TOP, tz); scene.add(s, s.target);
-      if (shadow) { s.castShadow = true; s.shadow.mapSize.set(1024, 1024); s.shadow.bias = -0.0004; s.shadow.normalBias = 0.01; }
+      if (shadow) { s.castShadow = true; s.shadow.mapSize.set(R.gfx === 'high' ? 2048 : 1024, R.gfx === 'high' ? 2048 : 1024); s.shadow.bias = -0.0004; s.shadow.normalBias = 0.01; }
       return s;
     };
     mk(-1.2, 0.2, -1.2, -1.2, 1.35, false);
@@ -858,6 +860,43 @@ const K = (() => {
     rug.rotation.x = -Math.PI / 2; rug.castShadow = false;
   }
 
+  // ---------- soft contact shadows (fake ambient occlusion) ----------
+  let _ctex = null;
+  function contactTex() {
+    if (_ctex) return _ctex;
+    const c = TX.cv(128, 128), g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 4, 64, 64, 62);
+    gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.25)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return _ctex = new THREE.CanvasTexture(c);
+  }
+  function contact(obj, w, d, op = 1) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({map: contactTex(), transparent: true, depthWrite: false, opacity: op}));
+    m.rotation.x = -Math.PI / 2; m.scale.set(w, d, 1); m.position.y = 0.0012; m.renderOrder = 1; m.castShadow = m.receiveShadow = false;
+    obj.add(m); obj.userData.contact = m; return m;
+  }
+  function addContacts() {
+    const sz = o => { const b = new THREE.Box3().setFromObject(o); return [b.max.x - b.min.x, b.max.z - b.min.z]; };
+    for (const id in R.ing) { const g = R.ing[id]; const [w, d] = sz(g); contact(g, w * 1.35 + 0.02, d * 1.35 + 0.02, 0.9); }
+    [R.scale, R.tray, R.skillet, R.pot, R.plate, R.rack, R.waffleIron].forEach(o => { if (!o) return; const v = o.visible; o.visible = true; const [w, d] = sz(o); o.visible = v; contact(o, w * 1.25, d * 1.25, 0.7); });
+    for (const k in R.pans) { const p = R.pans[k], v = p.visible; p.visible = true; const [w, d] = sz(p); p.visible = v; contact(p, w * 1.3, d * 1.3, 0.75); }
+  }
+
+  // ---------- steam wisps ----------
+  let _stex = null;
+  function steamTex() { if (_stex) return _stex; const c = TX.cv(64, 64), g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+    gr.addColorStop(0, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return _stex = new THREE.CanvasTexture(c); }
+  const steamPool = [];
+  function steam(pos, amt = 1) {
+    let s = steamPool.find(p => !p.visible);
+    if (!s) { if (steamPool.length > 70) return; s = new THREE.Sprite(new THREE.SpriteMaterial({map: steamTex(), transparent: true, depthWrite: false, opacity: 0})); scene.add(s); steamPool.push(s); }
+    s.visible = true; s.position.copy(pos).add(new THREE.Vector3((Math.random() - .5) * 0.03, 0.01, (Math.random() - .5) * 0.03));
+    s.userData = {life: 1, vx: (Math.random() - .5) * 0.01, amt}; s.scale.setScalar(0.02);
+  }
+  function steamTick(dt) {
+    steamPool.forEach(s => { if (!s.visible) return; const u = s.userData; u.life -= dt * 0.45; if (u.life <= 0) { s.visible = false; return; }
+      s.position.y += dt * 0.05; s.position.x += u.vx * dt + Math.sin(u.life * 9) * 0.0004; s.scale.setScalar(0.02 + (1 - u.life) * 0.07);
+      s.material.opacity = Math.sin(u.life * Math.PI) * 0.45 * u.amt; });
+  }
+
   // ---------- raycast ----------
   const ray = new THREE.Raycaster(), mv = new THREE.Vector2();
   function pickAt(x, y) {
@@ -875,6 +914,6 @@ const K = (() => {
     return ray.ray.intersectPlane(p, out) ? out : null;
   }
 
-  return {init, views, R, TOP, BACK, FRONT, pickAt, rayPlane, highlight, drawScale, drawOvenLCD, bowlR, fillHeight,
+  return {steam, steamTick, init, views, R, TOP, BACK, FRONT, pickAt, rayPlane, highlight, drawScale, drawOvenLCD, bowlR, fillHeight,
     std, mesh, box, cyl, group, pick, BOWL_POS, get camera() { return camera; }, get scene() { return scene; }, get renderer() { return renderer; }};
 })();

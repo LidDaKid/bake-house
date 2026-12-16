@@ -83,7 +83,7 @@
 
   function resetWorld() {
     // ingredients home
-    for (const id in R.ing) { const g = R.ing[id]; g.position.copy(g.userData.home); g.rotation.copy(g.userData.homeRot); g.visible = true; }
+    for (const id in R.ing) { const g = R.ing[id]; g.position.copy(g.userData.home); g.rotation.copy(g.userData.homeRot); g.visible = true; if (g.userData.contact) g.userData.contact.visible = true; }
     R.eggs.forEach(e => e.visible = true); R.bananas.forEach(b => b.visible = true);
     R.butterBlock.scale.set(1, 1, 1);
     for (const k in R.tools) { const t = R.tools[k]; t.position.copy(t.userData.home); t.rotation.copy(t.userData.homeRot); t.visible = true; }
@@ -200,8 +200,8 @@
   $('btnSound').textContent = SFX.muted ? 'Sound off' : 'Sound on';
   $('btnSound').onclick = () => { SFX.setMuted(!SFX.muted); $('btnSound').textContent = SFX.muted ? 'Sound off' : 'Sound on'; };
   $('btnMenu').onclick = () => toMenu();
-  $('btnGfx').textContent = R.low ? 'Low gfx' : 'High gfx';
-  $('btnGfx').onclick = () => { try { localStorage.setItem('bakehouse-gfx', R.low ? 'high' : 'low'); } catch (e) {} location.reload(); };
+  $('btnGfx').textContent = {low: 'Low gfx', med: 'Med gfx', high: 'High gfx'}[R.gfx];
+  $('btnGfx').onclick = () => { try { localStorage.setItem('bakehouse-gfx', {low: 'med', med: 'high', high: 'low'}[R.gfx]); } catch (e) {} location.reload(); };
 
   // ---------- views (camera buttons) ----------
   function renderViews() {
@@ -336,13 +336,13 @@
     if (S.held) putBack();
     S.heldFrom = curView;
     setTool(null, true);
-    S.held = id;
+    S.held = id; if (R.ing[id].userData.contact) R.ing[id].userData.contact.visible = false;
     if (id === 'butter' && S.recipe && !S.free && S.butterState === 'cold') {} // player chooses
     goView(S.method === 'meal' ? 'stove' : 'bowl');
     renderActions(); renderReadouts();
   }
   function putBack() {
-    const g = R.ing[S.held]; if (g) { g.position.copy(g.userData.home); g.rotation.copy(g.userData.homeRot); }
+    const g = R.ing[S.held]; if (g) { g.position.copy(g.userData.home); g.rotation.copy(g.userData.homeRot); if (g.userData.contact) g.userData.contact.visible = true; }
     S.held = null; setPour(false); goView(S.method === 'meal' ? (S.heldFrom || 'stove') : 'prep'); renderActions();
   }
   function heldPose(g, tilt, dt) {
@@ -542,6 +542,9 @@
     if (S.tool === 'whisk' && S.flourIn && wet < 0.9) { eff *= 0.25; if (!S.warnedWhisk) { S.warnedWhisk = true; toast('Too stiff for the whisk'); } }
     if (S.tool === 'mixer' && S.flourIn && wet < 0.6) eff *= 0.6;
     S.mix += (1 - S.mix) * (1 - Math.exp(-eff * amount));
+    S.blobs.forEach(b => { b.a += amount * 2.2; b.r = Math.max(0.05, b.r * (1 - amount * 0.02)); });
+    if (R.surfMat.bumpMap) { R.surfMat.bumpMap.center.set(0.5, 0.5); R.surfMat.bumpMap.rotation += amount * 5; }
+    R.doughBall.rotation.y += amount * 3;
     S.totalStrokes += amount;
     const onlyCream = !S.creamClosed && (S.grams.butter || 0) > 0 && ((S.grams.sugar || 0) + (S.grams.brown_sugar || 0) + (S.grams.powdered_sugar || 0)) > 0;
     if (onlyCream) {
@@ -670,7 +673,7 @@
     const it = SIM.makeCookie(mass, dough, S.items.length, S.recipe.item);
     it.coat = S.coat || null;
     if (it.coat === 'sprinkles') { if (!S.sprCoatTex) S.sprCoatTex = sprinkleCoatTex(); it.mesh.material.map = S.sprCoatTex; it.mesh.material.needsUpdate = true; }
-    it.mesh.position.set(x, 0, z); it.mesh.rotation.y = Math.random() * 6;
+    it.mesh.position.set(x, 0, z); it.mesh.rotation.y = Math.random() * 6; it.dropT = 0;
     SFX.plop();
     prepItem(it);
     R.trayItems.add(it.mesh); S.items.push(it); SIM.visual(it, S.comp, dough.dark);
@@ -1840,7 +1843,7 @@
     p.bb = (p.bb || 1) * Math.pow(clamp(c.sugar, .2, 3), .4) * (S.stove.buttered ? 1 : 0.9);
     p.target = S.recipe.target; if (p.toast) { p.puff = 0; p.kf = 1; }
     if (p.type) { p.puff = 0; p.kf = (p.kf || 1) * Math.pow((S.recipe.portion || LADLE) / g, 0.3); }
-    host.add(p.mesh); S.items.push(p);
+    host.add(p.mesh); S.items.push(p); if (!p.type || p.type === 'crepe' || p.type === 'egg' || p.type === 'omelette') { p.spreadT = 0; p.mesh.scale.x = p.mesh.scale.z = 0.3; }
     S.stove.temp -= S.recipe.fry ? 8 : 12; S.stove.buttered = Math.max(0, S.stove.buttered - 0.34);
     SIM.visual(p); SFX.batter();
     renderAll();
@@ -2179,7 +2182,7 @@
       if (R0.form === 'dip') { checks.push({pass: !!C.dipped, good: 'Dipped in chocolate', bad: 'Never dipped them', pen: .25, third: .3}); if (C.drizzled) checks.push({pass: true, good: 'Fancy drizzle'}); }
     } else if (R0.drink === 'shake') {
       const tot = S.totalStrokes || 0; checks.push({pass: tot >= 6, good: 'Thick + smooth', bad: 'Chunky — blend it longer', pen: .12, third: .35});
-      const r = (S.grams.ice_cream || 0) / Math.max(1, S.grams.milk || 1); if (r > 4) checks.push({pass: false, bad: 'Too thick to sip', pen: .05, third: .2}); else if (r < 1.2) checks.push({pass: false, bad: 'Thin + watery', pen: .05, third: .25});
+      const r = (S.grams.ice_cream || 0) / Math.max(1, S.grams.milk || 1); if (!R0.ing.ice_cream) {} else if (r > 4) checks.push({pass: false, bad: 'Too thick to sip', pen: .05, third: .2}); else if (r < 1.2) checks.push({pass: false, bad: 'Thin + watery', pen: .05, third: .25});
     } else {
       checks.push({pass: !!C.churned, good: 'Churned until creamy', bad: 'Never churned — icy', pen: .3, third: .5});
       checks.push({pass: !!C.frozen, good: 'Firm, scoopable', bad: 'Soft-serve vibes (needed to freeze)', pen: .05, third: .1});
@@ -2455,7 +2458,7 @@
   function loop() {
     requestAnimationFrame(loop);
     const now = performance.now();
-    if (now - lastFrame < (R.low ? 32 : 15)) return; // cap fps (30 on low, 60 on high)
+    if (now - lastFrame < (R.gfx === 'high' ? 15 : 32)) return; // cap fps (30 on low/med, 60 on high)
     lastFrame = now;
     const dt = Math.min(clock.getDelta(), 0.05); t += dt;
     // camera
@@ -2500,13 +2503,25 @@
       }
       if (S.method === 'griddle' && S.phase === 'bake') stoveTick(gmin);
       if (S.method === 'meal') { if (S.phase === 'cook') mealTick(gmin); mealVisual(dt); }
+      // drop-in bounce, batter spreading, cooling + steam
+      S.items.forEach(it => {
+        if (it.dropT !== undefined && it.dropT < 1) { if (it.baseY === undefined) it.baseY = it.mesh.position.y; it.dropT = Math.min(1, it.dropT + dt * 3.2);
+          const k = it.dropT, b = k < .6 ? 1 - Math.pow(k / .6, 2) : Math.abs(Math.sin((k - .6) / .4 * Math.PI)) * 0.12 * (1 - k); it.mesh.position.y = it.baseY + b * 0.07; }
+        if (it.spreadT !== undefined && it.spreadT < 1) { it.spreadT = Math.min(1, it.spreadT + dt * 1.8); const e = 1 - Math.pow(1 - it.spreadT, 3); it.mesh.scale.x = it.mesh.scale.z = 0.3 + 0.7 * e; }
+      });
+      if (S.phase !== 'bake' && S.phase !== 'shape' && S.phase !== 'prep' && S.phase !== 'cook' && S.items.length && S.method !== 'meal') {
+        S.items.forEach(it => { if (it.Ti === undefined) return; it.Ti += (SIM.ROOM - it.Ti) * 0.035 * gmin * 10 * (it.kf || 1); });
+        steamT += dt; if (steamT > 0.12) { steamT = 0; const hot = S.items.filter(it => it.Ti > 125 && it.mesh.visible); if (hot.length) { const it = hot[(Math.random() * hot.length) | 0]; const p = it.mesh.getWorldPosition(new THREE.Vector3()); p.y += 0.03; K.steam(p, Math.min(1, (it.Ti - 110) / 60)); } }
+      }
+      if (S.method === 'meal' && S.phase === 'cook' && S.meal) { const Q = S.meal.pan; steamT += dt; if (steamT > 0.2 && Q.temp > 190 && Object.keys(S.grams).length) { steamT = 0; const st = S.recipe.stove; const p = (st && st.vessel === 'pot' ? R.pot : R.skillet).getWorldPosition(new THREE.Vector3()); p.y += st && st.vessel === 'pot' ? 0.12 : 0.03; K.steam(p, 0.7); } }
+      if (S.method === 'griddle' && S.phase === 'bake') { steamT += dt; const on = S.items.filter(p => p.where === 'pan'); if (steamT > 0.25 && on.length && S.stove.temp > 280) { steamT = 0; const it = on[(Math.random() * on.length) | 0]; const p = it.mesh.getWorldPosition(new THREE.Vector3()); p.y += 0.02; K.steam(p, 0.6); } }
       // pancake flip animation
       S.items.forEach(p => { if (p.pancake && p.flipAnim !== undefined && p.flipAnim < 1) { p.flipAnim = Math.min(1, p.flipAnim + dt * 3);
         p.mesh.position.y = 0.004 + Math.sin(p.flipAnim * Math.PI) * 0.08; p.mesh.rotation.x = p.flipAnim < 1 ? (1 - p.flipAnim) * Math.PI : 0; } });
       // oven visuals
       const o = S.oven;
       R.oven.door.rotation.x = lerp(R.oven.door.rotation.x, o.open ? 1.35 : 0, 0.12);
-      R.ovenLight.intensity = (o.light || o.open) ? 0.9 : 0;
+      R.ovenLight.intensity = (o.light || o.open) ? 0.9 : o.heating ? 0.35 : 0;
       R.oven.element.material.emissive.setRGB(o.heating ? 0.9 : 0, o.heating ? 0.22 : 0, 0);
       if (S.method !== 'griddle') { roTimer += dt; if (roTimer > 0.4) { roTimer = 0;
         K.drawOvenLCD(o.set ? fmtT(o.temp).replace('°', '') : 'OFF', o.timer > 0 ? fmtClock(o.timer) : '', o.temp > 150); } }
@@ -2517,9 +2532,10 @@
       // pancake selection highlight
     }
     shadowT += dt; if (shadowT > 0.25) { shadowT = 0; renderer.shadowMap.needsUpdate = true; }
+    K.steamTick(dt);
     renderer.render(scene, camera);
   }
-  let shadowT = 0;
+  let shadowT = 0, steamT = 0;
 
   // ---------- boot ----------
   buildTitle(); renderSpeeds();
