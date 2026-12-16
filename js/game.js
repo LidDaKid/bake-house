@@ -377,6 +377,13 @@
     SFX.dump(!!ing.liquid); emit(new THREE.Vector3(R.bowl.position.x, TOP + 0.22, R.bowl.position.z), ing, 50);
     toast('+ 1 ' + ing.unit + ' ' + ing.name.toLowerCase(), 1200);
   }
+  function sprinkleCoatTex() {
+    const c = TX.cv(256, 256), g = c.getContext('2d'); g.drawImage((dough.marble || dough.confetti || TX.mottle()).image, 0, 0);
+    const cols = ['#ff4d6d', '#ffd24a', '#5ad18a', '#6ab8ff', '#ffffff', '#ff9ad0', '#b07ae0'];
+    for (let i = 0; i < 520; i++) { g.save(); g.translate(Math.random() * 256, Math.random() * 256); g.rotate(Math.random() * 6.3);
+      g.fillStyle = cols[i % cols.length]; g.beginPath(); g.roundRect ? g.roundRect(-7, -2, 14, 4, 2) : g.rect(-7, -2, 14, 4); g.fill(); g.restore(); }
+    const t = TX.tex(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+  }
   function confettiTex() {
     const c = TX.cv(256, 256), g = c.getContext('2d'); g.drawImage(TX.mottle().image, 0, 0);
     const cols = ['#ff4d6d', '#ffd24a', '#5ad18a', '#6ab8ff', '#ff9ad0', '#b07ae0', '#ff8a3a'];
@@ -439,7 +446,7 @@
   function mixedColor(grams) {
     // log-average: dark ingredients (molasses, cocoa) darken the mix like real pigments
     const c = new THREE.Color(0, 0, 0); let w = 0;
-    const pig = {red_coloring: 40, blueberries: 0, vinegar: 0, sprinkles: 0, white_chips: 0, cake_mix: 3, evap_milk: .8, pumpkin: 1.4, cocoa: 2.2, molasses: 1.6, brown_sugar: 1, vanilla: 1.5, cinnamon: 4, ginger: 1.5, chips: 0, egg: 1.3, butter: 1, yeast: .5, water: .2, milk: .6, oil: .6};
+    const pig = {gel_colors: 0, red_coloring: 40, blueberries: 0, vinegar: 0, sprinkles: 0, white_chips: 0, cake_mix: 3, evap_milk: .8, pumpkin: 1.4, cocoa: 2.2, molasses: 1.6, brown_sugar: 1, vanilla: 1.5, cinnamon: 4, ginger: 1.5, chips: 0, egg: 1.3, butter: 1, yeast: .5, water: .2, milk: .6, oil: .6};
     for (const id in grams) { const ww = grams[id] * (pig[id] ?? 1); if (!ww) continue; const col = new THREE.Color(ING[id].color);
       c.r += Math.log(Math.max(col.r, .004)) * ww; c.g += Math.log(Math.max(col.g, .004)) * ww; c.b += Math.log(Math.max(col.b, .004)) * ww; w += ww; }
     if (!w) return new THREE.Color(ING.flour.color);
@@ -540,9 +547,10 @@
     const col = mixedColor(S.grams);
     const g = groupsOf(S.grams);
     const dark = g.cocoa / Math.max(1, g.flour) > 0.15 || (S.grams.molasses || 0) / Math.max(1, g.flour) > 0.25;
+    if (S.grams.gel_colors) col.lerp(new THREE.Color(1, 1, 1), 0.8); // tinted doughs: let the pastels show true
     const ch = (S.grams.chips || 0) + (S.grams.white_chips || 0);
     dough = {color: col, bump: TX.lumps(.07, 1), chips: ch ? clamp(ch / Math.max(1, g.flour) / 1.2, .2, 2) : 0, dark,
-      chipColor: (S.grams.white_chips || 0) > (S.grams.chips || 0) ? 0xf3e9d2 : 0x2a170c, confetti: S.grams.sprinkles ? confettiTex() : null,
+      chipColor: (S.grams.white_chips || 0) > (S.grams.chips || 0) ? 0xf3e9d2 : 0x2a170c, confetti: S.grams.sprinkles ? confettiTex() : null, marble: S.grams.gel_colors ? TX.pastelSwirl() : null,
       panSpots: S.grams.blueberries ? TX.spots(['#3a2f6e', '#4b3f8a', '#2e2550', '#5b3a78'], 40, 13, 11, true)
         : (S.grams.chips || S.grams.white_chips) ? TX.spots([(S.grams.white_chips || 0) > (S.grams.chips || 0) ? '#f3e9d2' : '#2a170c'], 46, 7, 6, true) : null};
   }
@@ -562,7 +570,7 @@
     } else if (m === 'cutout') {
       R.bowl.visible = false; R.scale.visible = false; R.tray.visible = true; R.tray.position.set(0.95, TOP, -1.22);
       R.dough.visible = true; R.dough.position.set(0.28, TOP, -1.2);
-      S.thick = 22; S.dusted = false; S.torn = 0; S.cutter = 'gingerbread'; S.rollWork = 0; S.cuts = []; S.rerolls = 0; S.sheetGrams = S.doughLeft;
+      S.thick = 22; S.dusted = false; S.torn = 0; S.cutter = S.recipe.id === 'unicorncut' ? 'unicorn' : 'gingerbread'; S.rollWork = 0; S.cuts = []; S.rerolls = 0; S.sheetGrams = S.doughLeft;
       updateDoughDisc(); goView('work');
     } else if (m === 'pan') {
       S.pan = R.pans[S.recipe.pan || 'square']; S.pan.visible = true; S.greased = false; if (S.pan.userData.crustMat) S.pan.userData.crustMat.color.set('#ecd3a0'); S.panGrams = 0; S.panDepth = 0;
@@ -605,6 +613,7 @@
     S.doughLeft -= mass;
     const it = SIM.makeCookie(mass, dough, S.items.length);
     it.coat = S.coat || null;
+    if (it.coat === 'sprinkles') { if (!S.sprCoatTex) S.sprCoatTex = sprinkleCoatTex(); it.mesh.material.map = S.sprCoatTex; it.mesh.material.needsUpdate = true; }
     it.mesh.position.set(x, 0, z); it.mesh.rotation.y = Math.random() * 6;
     SFX.plop();
     prepItem(it);
@@ -822,13 +831,14 @@
       add(grp('Scoop', SCOOPS.map(([l, g]) => btn(l, () => { S.scoop = g; renderActions(); }, S.scoop === g ? 'on' : ''))));
       if (S.recipe.coat || S.free) add(grp('Roll in', btn('Cinnamon sugar', () => { S.coat = S.coat === 'cinsugar' ? null : 'cinsugar'; renderActions(); }, S.coat === 'cinsugar' ? 'on' : ''),
         btn('Powdered sugar', () => { S.coat = S.coat === 'powdered' ? null : 'powdered'; renderActions(); }, S.coat === 'powdered' ? 'on' : ''),
-        btn('Sugar', () => { S.coat = S.coat === 'sugar' ? null : 'sugar'; renderActions(); }, S.coat === 'sugar' ? 'on' : '')));
+        btn('Sugar', () => { S.coat = S.coat === 'sugar' ? null : 'sugar'; renderActions(); }, S.coat === 'sugar' ? 'on' : ''),
+        btn('Sprinkles', () => { S.coat = S.coat === 'sprinkles' ? null : 'sprinkles'; renderActions(); }, S.coat === 'sprinkles' ? 'on' : '')));
       add(grp(null, btn('Scoop', () => scoopOne(), 'primary')));
       add(grp(null, btn('To the oven', toBake, '', {disabled: !S.items.length})));
     } else if (m === 'cutout') {
       add(grp(null, btn(S.chilled ? 'Chilled' : 'Chill 1 hr', () => { if (S.chilled) return; S.chilled = true; S.clock += 3600; SFX.door(true); toast('Chilled — nice and firm'); renderActions(); }, S.chilled ? 'on' : '')));
       add(grp(null, btn(S.dusted ? 'Dusted' : 'Dust flour', () => { S.dusted = true; R.dust.material.opacity = .85; renderActions(); }, S.dusted ? 'on' : '')));
-      add(grp('Cutter', [['gingerbread', 'Person'], ['star', 'Star'], ['tree', 'Tree'], ['heart', 'Heart'], ['circle', 'Circle']]
+      add(grp('Cutter', [['gingerbread', 'Person'], ['unicorn', 'Unicorn'], ['star', 'Star'], ['tree', 'Tree'], ['heart', 'Heart'], ['circle', 'Circle']]
         .map(([k, l]) => btn(l, () => { S.cutter = k; S.tool = 'cutter'; renderActions(); }, S.cutter === k && S.tool === 'cutter' ? 'on' : ''))));
       add(grp(null, btn('Rolling pin', () => { S.tool = 'pin'; renderActions(); }, S.tool === 'pin' ? 'on' : '')));
       add(grp(null, btn('Move to tray', moveToTray, 'primary', {disabled: !S.cuts.length})));
@@ -1222,6 +1232,7 @@
   function dishName() {
     if (!S.free) return S.recipe.name;
     const g = S.grams, parts = [];
+    if (g.gel_colors) parts.push('Unicorn');
     if (g.peanut_butter) parts.push('Peanut Butter');
     if (g.oats) parts.push('Oatmeal');
     if (g.pumpkin) parts.push('Pumpkin');

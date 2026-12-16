@@ -26,6 +26,7 @@ const ING = {
   pumpkin:      {name:'Pumpkin',        color:'#d0741c', measure:'pour', gpc:245, rate:20, kind:'fruit'},
   cornmeal:     {name:'Cornmeal',       color:'#efc64e', measure:'pour', gpc:150, rate:40, kind:'grain'},
   banana:       {name:'Bananas',        color:'#e6d08e', measure:'count', each:118, kind:'fruit', unit:'banana'},
+  gel_colors:   {name:'Pastel Gel Colors', color:'#d9a6f2', measure:'spoon', gpt:1, kind:'color', liquid:true},
   blueberries:  {name:'Blueberries',    color:'#3c3f8e', measure:'pour', gpc:148, rate:30, kind:'fruit'},
   red_coloring: {name:'Red Food Coloring', color:'#c8102e', measure:'spoon', gpt:5, kind:'color', liquid:true},
   vinegar:      {name:'Vinegar',        color:'#f4f1e8', measure:'spoon', gpt:5, kind:'acid', liquid:true},
@@ -36,7 +37,7 @@ const ING = {
   ginger:       {name:'Ginger',         color:'#c49a4f', measure:'spoon', gpt:1.8, kind:'spice'},
 };
 const ING_ORDER = ['flour','sugar','brown_sugar','cocoa','butter','egg','milk','oil','water','molasses','chips',
-  'vanilla','baking_soda','baking_powder','salt','yeast','cinnamon','ginger','banana','peanut_butter','oats','honey','powdered_sugar','cream_of_tartar','pumpkin','cornmeal','sprinkles','white_chips','cake_mix','evap_milk','blueberries','red_coloring','vinegar'];
+  'vanilla','baking_soda','baking_powder','salt','yeast','cinnamon','ginger','banana','peanut_butter','oats','honey','powdered_sugar','cream_of_tartar','pumpkin','cornmeal','sprinkles','white_chips','cake_mix','evap_milk','blueberries','red_coloring','vinegar','gel_colors'];
 
 const SPOONS = [
   {id:'1/8', label:'⅛ tsp', tsp:0.125},
@@ -385,6 +386,24 @@ const RECIPES = [
     steps:['Cream soft butter + sugar until really pale + fluffy (don’t skip!)','Beat in eggs one at a time, then vanilla','Mix in flour, salt + baking powder',
       'Grease a loaf pan','Pour in batter','Bake 325°F, 60–70 min, until a toothpick comes out clean — a crack on top is normal'],
   },
+  {
+    id:'unicorn', cat:'cookies', name:'Unicorn Swirl Cookies', method:'scoop', diff:2,
+    ing:{butter:113, sugar:150, egg:50, vanilla:4.2, flour:188, baking_powder:2, salt:1.5, gel_colors:1},
+    show:{egg:'1 egg', vanilla:'1 tsp', baking_powder:'½ tsp', salt:'¼ tsp', gel_colors:'pink, purple + blue', butter:'113 g, softened'},
+    butter:'soft', cream:true, coat:'sprinkles', spread:0.8,
+    oven:350, minutes:10, refSize:50, target:190, brown:0.35, gluten:60,
+    steps:['Cream soft butter + sugar','Beat in egg + vanilla','Mix in flour, baking powder + salt','Split the dough in 3 — tint pink, purple + blue',
+      'Twist a bit of each color together into balls','Roll them in rainbow sprinkles','Bake 350°F, 9–11 min — keep them pale so the colors pop'],
+  },
+  {
+    id:'unicorncut', cat:'cookies', name:'Unicorn Cutouts', method:'cutout', diff:2,
+    ing:{butter:170, sugar:150, egg:50, vanilla:8.4, flour:281, baking_powder:4, salt:3, gel_colors:1},
+    show:{egg:'1 egg', vanilla:'2 tsp', baking_powder:'1 tsp', salt:'½ tsp', gel_colors:'pink, purple + blue', butter:'170 g, softened'},
+    butter:'soft', cream:true,
+    oven:350, minutes:9, refThick:6, target:193, brown:0.4, gluten:70,
+    steps:['Cream soft butter + sugar','Beat in egg + vanilla','Mix in flour, baking powder + salt','Tint 3 chunks pink, purple + blue, squish them together',
+      'Chill the dough 1 hr','Flour the counter, roll ¼ in (6 mm) thick','Cut with the unicorn cutter','Bake 350°F, 8–10 min, barely golden','Decorate'],
+  },
 ];
 
 // structural groups used for judging ratios (relative to flour)
@@ -413,10 +432,11 @@ function groupsOf(g){
     mix: v('cake_mix'),
     berries: v('blueberries'),
     redcolor: v('red_coloring'),
+    gel: v('gel_colors'),
   };
 }
 
-const GROUP_TOL = {fat:.13, sugar:.16, egg:.25, liquid:.12, leaven:.35, salt:.45, yeast:.35, cocoa:.25, spice:.5, chips:.5, vanilla:.8, banana:.3, pb:.3, oats:.35, pumpkin:.3, cornmeal:.3, sprinkles:.6, wchips:.5, mix:.2, berries:.4, redcolor:.6};
+const GROUP_TOL = {fat:.13, sugar:.16, egg:.25, liquid:.12, leaven:.35, salt:.45, yeast:.35, cocoa:.25, spice:.5, chips:.5, vanilla:.8, banana:.3, pb:.3, oats:.35, pumpkin:.3, cornmeal:.3, sprinkles:.6, wchips:.5, mix:.2, berries:.4, redcolor:.6, gel:1.5};
 
 // short notes for ratio problems  [too much, too little, missing]
 const GROUP_NOTES = {
@@ -442,6 +462,7 @@ const GROUP_NOTES = {
   mix:['Too much cake mix','Not enough cake mix','Forgot the cake mix?!'],
   berries:['Blueberry overload (valid)','Kinda stingy with the berries','Blueberry muffins… no blueberries'],
   redcolor:['SO red it’s scary','Not very red','Red velvet that isn’t red'],
+  gel:['So much color it’s neon','A little pale','Unicorn cookies with no colors?'],
 };
 
 const METHOD_LABEL = {scoop:'Scooped Cookies', cutout:'Cutout Cookies', pan:'Pan Bake', griddle:'Pancakes', loaf:'Bread Loaf'};

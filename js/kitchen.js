@@ -263,7 +263,7 @@ const K = (() => {
       // shelves (z -1.53)
       oats: [-1.8, -1.53], powdered_sugar: [-1.63, -1.53], pumpkin: [-1.48, -1.53], cornmeal: [-1.34, -1.53], cake_mix: [-1.19, -1.53], red_coloring: [-1.065, -1.53], vinegar: [-0.975, -1.53],
       blueberries: [-0.27, -1.12],
-      peanut_butter: [-1.79, -1.53], honey: [-1.63, -1.53], cream_of_tartar: [-1.49, -1.53], sprinkles: [-1.35, -1.53], evap_milk: [-1.2, -1.53], white_chips: [-1.04, -1.53],
+      peanut_butter: [-1.79, -1.53], honey: [-1.63, -1.53], cream_of_tartar: [-1.49, -1.53], sprinkles: [-1.35, -1.53], evap_milk: [-1.2, -1.53], white_chips: [-1.05, -1.53], gel_colors: [-0.95, -1.53],
     };
     const lab = (text, bg, fg, extra = {}) => std(0xffffff, .65, 0, {map: TX.label(Object.assign({text, bg, fg}, extra))});
     const plain = c => std(c, .6);
@@ -351,7 +351,10 @@ const K = (() => {
       R.ing.red_coloring = bottle('red_coloring', 0.014, 0.055, 0.007, 'RED', '#ffffff', '#c8102e', 0xffffff, 0xc8102e, 0xc8102e);
       R.ing.vinegar = bottle('vinegar', 0.02, 0.08, 0.009, 'VINEGAR', '#ffffff', '#555555', 0xffffff, 0xf2efe4, 0xd23e3e);
       ['oats', 'powdered_sugar', 'pumpkin', 'cornmeal', 'cake_mix', 'red_coloring', 'vinegar'].forEach(id => R.ing[id].position.y = S1);
-      ['peanut_butter', 'honey', 'cream_of_tartar', 'sprinkles', 'evap_milk', 'white_chips'].forEach(id => R.ing[id].position.y = S2); }
+      { const [x, z] = place.gel_colors; const g = group(x, TOP, z);
+        [0xf7acd0, 0xc9acf5, 0xa4d4f6].forEach((c, i) => { cyl(0.009, 0.009, 0.045, std(c, .35), -0.02 + i * 0.02, 0.0225, 0, g, 12); cyl(0.005, 0.007, 0.012, std(0xffffff, .4), -0.02 + i * 0.02, 0.051, 0, g, 10); });
+        R.ing.gel_colors = g; }
+      ['peanut_butter', 'honey', 'cream_of_tartar', 'sprinkles', 'evap_milk', 'white_chips', 'gel_colors'].forEach(id => R.ing[id].position.y = S2); }
     // blueberry carton
     { const [x, z] = place.blueberries; const g = group(x, TOP, z);
       box(0.1, 0.045, 0.075, new THREE.MeshPhysicalMaterial({color: 0xffffff, roughness: .1, transparent: true, opacity: .35}), 0, 0.0225, 0, g);

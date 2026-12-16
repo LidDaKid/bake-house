@@ -120,6 +120,11 @@ const SIM = (() => {
       s.moveTo(0, -3.6); s.bezierCurveTo(-1.2, -2.6, -4.2, -0.6, -3.8, 1.4); s.bezierCurveTo(-3.4, 3.4, -0.8, 3.6, 0, 1.6);
       s.bezierCurveTo(0.8, 3.6, 3.4, 3.4, 3.8, 1.4); s.bezierCurveTo(4.2, -0.6, 1.2, -2.6, 0, -3.6); return s;
     }
+    if (kind === 'unicorn') {
+      const p = [[0.2, 5.4], [0.9, 2.9], [1.8, 3.8], [2.1, 2.5], [3.1, 2.1], [2.8, 1.2], [3.5, 0.5], [3.1, -0.4], [3.7, -1.2], [3.2, -2.1], [3.5, -3.4], [3.3, -3.8],
+        [0.4, -3.8], [0.6, -1.6], [-0.4, -1.0], [-2.5, -0.9], [-3.1, -0.4], [-3.1, 0.4], [-2.4, 1.0], [-0.6, 2.2], [-0.2, 2.9]];
+      s.moveTo(p[0][0], p[0][1]); p.slice(1).forEach(([x, y]) => s.lineTo(x, y)); s.closePath(); return s;
+    }
     let half;
     if (kind === 'tree') half = [[0, 4.6], [1.5, 2.4], [0.9, 2.4], [2.4, 0.2], [1.4, 0.2], [3.1, -2.2], [0.7, -2.2], [0.7, -3.6]];
     else half = [[0, 4.6], [1.0, 4.3], [1.5, 3.4], [1.3, 2.3], [0.7, 1.8], [2.6, 1.5], [3.5, 1.0], [3.3, 0.3], [2.3, 0.2], [1.4, 0.1],
@@ -153,7 +158,7 @@ const SIM = (() => {
   function makeCookie(mass, dough, idx) {
     const vol = mass / 1.15; // cm3
     const r0 = Math.cbrt(vol * 3 / (4 * Math.PI)) / 100; // m
-    const mat = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .55, bumpMap: dough.bump, bumpScale: 0.003, vertexColors: true, map: dough.confetti || TX.mottle()});
+    const mat = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .55, bumpMap: dough.bump, bumpScale: 0.003, vertexColors: true, map: dough.confetti || dough.marble || TX.mottle()});
     const geo = cookieGeo(idx);
     const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true;
     const chipMeshes = [];
@@ -185,9 +190,9 @@ const SIM = (() => {
     if (torn) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), z = p.getZ(i), n = TX.fbm(x * 90 + 3, z * 90, 2) - .5; p.setX(i, x * (1 + n * .35)); p.setZ(i, z * (1 + n * .35)); } g.computeVertexNormals(); }
     const capTex = null;
-    const capMap = TX.mottle().clone(); capMap.repeat.set(0.25, 0.25); capMap.needsUpdate = true;
+    const capMap = (dough.marble || TX.mottle()).clone(); capMap.repeat.set(0.2, 0.2); capMap.needsUpdate = true;
     const cap = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .8, bumpMap: dough.bump, bumpScale: 0.0015, map: capMap});
-    const side = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .85, map: TX.mottle()});
+    const side = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .85, map: dough.marble || TX.mottle()});
     const m = new THREE.Mesh(g, [cap, side]); m.castShadow = m.receiveShadow = true;
     return baseItem({kind: 'cutout', shape: kind, mesh: m, thick: thickMM, base: dough.color.clone(), torn, bb: 1, info});
   }
@@ -329,7 +334,7 @@ const SIM = (() => {
         if (Math.abs(med) > 0.14 && same >= Math.ceil(major.length * 0.6)) flourDev = -med; }
       if (flourDev > 0.14) { bad(GROUP_NOTES.flour[0]); pen += Math.min(.35, (flourDev - .1) * .9); }
       if (flourDev < -0.14) { bad(GROUP_NOTES.flour[1]); pen += Math.min(.35, (-flourDev - .1) * .9); }
-      const flavor = {cocoa: 1, spice: 1, chips: 1, vanilla: 1, banana: 1, pb: 1, oats: 1, pumpkin: 1, cornmeal: 1, sprinkles: 1, wchips: 1, berries: 1, redcolor: 1};
+      const flavor = {cocoa: 1, spice: 1, chips: 1, vanilla: 1, banana: 1, pb: 1, oats: 1, pumpkin: 1, cornmeal: 1, sprinkles: 1, wchips: 1, berries: 1, redcolor: 1, gel: 1};
       const STRUCT_W = {fat: 1, sugar: .9, egg: .8, liquid: 1, leaven: .8, salt: .5, yeast: 1};
       for (const g in GROUP_TOL) {
         const {ta, aa} = ratios[g]; let dev = ratios[g].dev;

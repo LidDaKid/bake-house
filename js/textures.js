@@ -214,8 +214,22 @@ const TX = (() => {
     const t = tex(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
   }
 
+  // ---- pastel unicorn swirl ----
+  let _uni = null;
+  function pastelSwirl() {
+    if (_uni) return _uni;
+    const cols = [[247, 172, 205], [200, 172, 245], [164, 212, 246]];
+    const c = pixels(256, 256, (x, y) => {
+      const v = fbm(x * .018, y * .018, 3) * 5 + (x + y) * .006 + Math.sin(fbm(x * .03 + 9, y * .03, 2) * 9) * .3;
+      const f = ((v % 3) + 3) % 3, i = Math.floor(f), t = f - i, a = cols[i], b = cols[(i + 1) % 3];
+      const k = t > .82 ? (t - .82) / .18 : 0, n = 1 + (fbm(x * .1, y * .1, 2) - .5) * .12;
+      return [0, 1, 2].map(j => (a[j] + (b[j] - a[j]) * k) * n);
+    });
+    _uni = tex(c); _uni.wrapS = _uni.wrapT = THREE.RepeatWrapping; return _uni;
+  }
+
   // ---- canvas for cookie decoration top ----
   function blank(w, h, col) { const c = cv(w, h), g = c.getContext('2d'); g.fillStyle = col; g.fillRect(0, 0, w, h); return c; }
 
-  return { mottle, pancakeLace, spots, fbm, vn, cv, tex, woodFloor, marble, tiles, wall, paint, lumps, speckle, parchment, towel, label, nightSky, blank, hex };
+  return { pastelSwirl, mottle, pancakeLace, spots, fbm, vn, cv, tex, woodFloor, marble, tiles, wall, paint, lumps, speckle, parchment, towel, label, nightSky, blank, hex };
 })();
