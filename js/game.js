@@ -95,6 +95,9 @@
     R.plate.visible = false; clearGroup(R.plateItems);
     R.rack.visible = false; R.dough.visible = false; R.towel.visible = false;
     if (R.popGroup) { scene.remove(R.popGroup); R.popGroup = null; }
+    if (R.resultGroup) { scene.remove(R.resultGroup); R.resultGroup = null; }
+    if (R.decoGroup) { scene.remove(R.decoGroup); R.decoGroup = null; }
+    for (const k in R.pans) R.pans[k].children.forEach(ch => ch.visible = true);
     R.doughDisc.geometry = discGeo; R.dust.material.opacity = 0; R.tray.rotation.set(0, 0, 0);
     R.plate.position.set(2.62, TOP, -1.22);
     R.oven.door.rotation.x = 0; R.ovenLight.intensity = 0; R.oven.element.material.emissive.setHex(0);
@@ -247,6 +250,7 @@
     else if (S.phase === 'bake') bakeActions(add);
     else if (S.phase === 'topping') toppingActions(add);
     else if (S.phase === 'cakepop') popActions(add);
+    else if (S.phase === 'decorate') decoActions(add);
   }
 
   function tryNext() {
@@ -446,7 +450,7 @@
   function mixedColor(grams) {
     // log-average: dark ingredients (molasses, cocoa) darken the mix like real pigments
     const c = new THREE.Color(0, 0, 0); let w = 0;
-    const pig = {gel_colors: 0, red_coloring: 40, blueberries: 0, vinegar: 0, sprinkles: 0, white_chips: 0, cake_mix: 3, evap_milk: .8, pumpkin: 1.4, cocoa: 2.2, molasses: 1.6, brown_sugar: 1, vanilla: 1.5, cinnamon: 4, ginger: 1.5, chips: 0, egg: 1.3, butter: 1, yeast: .5, water: .2, milk: .6, oil: .6};
+    const pig = {gel_colors: 0, red_coloring: 40, blueberries: 0, vinegar: 0, sprinkles: 0, white_chips: 0, cake_mix: 3, evap_milk: .8, pumpkin: 1.4, cocoa: 25, molasses: 1.6, brown_sugar: 1, vanilla: 1.5, cinnamon: 4, ginger: 1.5, chips: 0, egg: 1.3, butter: 1, yeast: .5, water: .2, milk: .6, oil: .6};
     for (const id in grams) { const ww = grams[id] * (pig[id] ?? 1); if (!ww) continue; const col = new THREE.Color(ING[id].color);
       c.r += Math.log(Math.max(col.r, .004)) * ww; c.g += Math.log(Math.max(col.g, .004)) * ww; c.b += Math.log(Math.max(col.b, .004)) * ww; w += ww; }
     if (!w) return new THREE.Color(ING.flour.color);
@@ -551,6 +555,7 @@
     const ch = (S.grams.chips || 0) + (S.grams.white_chips || 0);
     dough = {color: col, bump: TX.lumps(.07, 1), chips: ch ? clamp(ch / Math.max(1, g.flour) / 1.2, .2, 2) : 0, dark,
       chipColor: (S.grams.white_chips || 0) > (S.grams.chips || 0) ? 0xf3e9d2 : 0x2a170c, confetti: S.grams.sprinkles ? confettiTex() : null, marble: S.grams.gel_colors ? TX.pastelSwirl() : null,
+      pancakeBits: S.grams.blueberries ? {color: 0x2e2a5e, n: 9, r: 0.0045} : (S.grams.chips || S.grams.white_chips) ? {color: (S.grams.white_chips || 0) > (S.grams.chips || 0) ? 0xf3e9d2 : 0x2a170c, n: 10, r: 0.003} : null,
       panSpots: S.grams.blueberries ? TX.spots(['#3a2f6e', '#4b3f8a', '#2e2550', '#5b3a78'], 40, 13, 11, true)
         : (S.grams.chips || S.grams.white_chips) ? TX.spots([(S.grams.white_chips || 0) > (S.grams.chips || 0) ? '#f3e9d2' : '#2a170c'], 46, 7, 6, true) : null};
   }
@@ -1047,6 +1052,179 @@
     if (pts.length) popGroup().add(sprinkleMesh(pts));
     SFX.sprinkle(); renderActions();
   }
+  // ----- hands-on 3D decorating -----
+  const DECO_COLORS = [['White', '#ffffff'], ['Pink', '#f4a6c0'], ['Red', '#d6303a'], ['Green', '#2e8b57'], ['Blue', '#7fc4f0'],
+    ['Purple', '#b07ae0'], ['Yellow', '#f6d24a'], ['Black', '#2b1d22'], ['Oxblood', '#7a1f2e'], ['Chocolate', '#5b3420']];
+  const SPR_COLS = ['#ff4d6d', '#ffd24a', '#5ad18a', '#6ab8ff', '#ffffff', '#ff9ad0', '#b07ae0'];
+  const BEAD_GEO = new THREE.SphereGeometry(1, 8, 6), SPR_GEO = new THREE.BoxGeometry(0.0045, 0.0013, 0.0013);
+  const UP = new THREE.Vector3(0, 1, 0), dray = new THREE.Raycaster();
+  function decoGroup() { if (!R.decoGroup) { R.decoGroup = new THREE.Group(); scene.add(R.decoGroup); } return R.decoGroup; }
+  function enterDeco() {
+    const targets = [];
+    S.items.forEach(i => { if (i.mesh.visible) i.mesh.traverse(o => { if (o.isMesh && o.visible) targets.push(o); }); });
+    (S.swirls || []).forEach(m => targets.push(m));
+    if (R.popGroup) R.popGroup.traverse(o => { if (o.isMesh && !o.isInstancedMesh) targets.push(o); });
+    if (R.resultGroup) R.resultGroup.traverse(o => { if (o.isMesh) targets.push(o); });
+    R.trayItems.children.forEach(o => { if (o.isMesh && !targets.includes(o)) targets.push(o); });
+    if (R.decoGroup) R.decoGroup.children.forEach(o => { if (o.userData.decoTarget) targets.push(o); });
+    if (!targets.length) { toast('Nothing to decorate'); return; }
+    const box = new THREE.Box3(); targets.forEach(t => box.expandByObject(t));
+    const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+    S.deco = Object.assign(S.deco || {tool: 'icing', color: '#ffffff', tip: 'thin', history: [], zoom: 1}, {targets, center: c, span: Math.max(size.x, size.z)});
+    S.phaseBefore = S.phase; S.phase = 'decorate';
+    $('results').classList.add('hidden'); $('btnBackRes').classList.add('hidden');
+    decoView(); renderAll();
+  }
+  function decoView() {
+    const D = S.deco, d = Math.max(0.22, D.span * 0.9) * D.zoom;
+    K.views.deco = {pos: D.center.clone().add(new THREE.Vector3(0, d * 1.05, d * 0.75)), tgt: D.center.clone()};
+    goView('deco');
+  }
+  function decoActions(add) {
+    const D = S.deco;
+    add(grp('Tool', [['icing', 'Icing'], ['sprinkles', 'Sprinkles'], ['pearls', 'Pearls'], ['swirl', 'Frosting swirl']].map(([k, l]) => btn(l, () => { D.tool = k; renderActions(); }, D.tool === k ? 'on' : ''))));
+    if (D.tool === 'icing') add(grp('Tip', btn('Thin', () => { D.tip = 'thin'; renderActions(); }, D.tip === 'thin' ? 'on' : ''), btn('Thick', () => { D.tip = 'thick'; renderActions(); }, D.tip === 'thick' ? 'on' : '')));
+    if (D.tool !== 'sprinkles') add(grp('Color', DECO_COLORS.map(([l, c]) => { const b = btn(l, () => { D.color = c; renderActions(); }, D.color === c ? 'on' : ''); b.style.boxShadow = `inset 7px 0 0 ${c}`; return b; })));
+    add(grp(null, btn('Closer', () => { D.zoom = Math.max(0.45, D.zoom * 0.75); decoView(); }), btn('Wider', () => { D.zoom = Math.min(2, D.zoom / 0.75); decoView(); })));
+    add(grp(null, btn('Undo', decoUndo, '', {disabled: !D.history.length}), btn('Done', decoDone, 'primary')));
+  }
+  function decoHit(e) {
+    dray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1), camera);
+    const h = dray.intersectObjects(S.deco.targets, false)[0]; if (!h) return null;
+    const n = h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld) : UP.clone();
+    if (n.dot(dray.ray.direction) > 0) n.negate();
+    return {p: h.point, n, obj: h.object};
+  }
+  function newStroke(kind) {
+    const D = S.deco, cap = 600;
+    const im = kind === 'icing' ? new THREE.InstancedMesh(BEAD_GEO, new THREE.MeshStandardMaterial({color: D.color, roughness: .35}), cap)
+      : new THREE.InstancedMesh(SPR_GEO, new THREE.MeshStandardMaterial({roughness: .4}), cap);
+    im.count = 0; im.castShadow = true; im.frustumCulled = false; decoGroup().add(im); D.history.push(im);
+    D.stroke = {im, kind, n: 0, cap, last: null}; return D.stroke;
+  }
+  const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _sc = new THREE.Vector3(), _col = new THREE.Color();
+  function addBead(st, p, n, r) {
+    if (st.n >= st.cap) st = newStroke('icing');
+    _q.setFromUnitVectors(UP, n); _sc.set(r, r * 0.75, r);
+    _m4.compose(p.clone().addScaledVector(n, r * 0.4), _q, _sc); st.im.setMatrixAt(st.n++, _m4); st.im.count = st.n; st.im.instanceMatrix.needsUpdate = true;
+    return st;
+  }
+  function addSprinkles(st, p, n) {
+    const t1 = new THREE.Vector3().crossVectors(n, Math.abs(n.y) > .9 ? new THREE.Vector3(1, 0, 0) : UP).normalize(), t2 = new THREE.Vector3().crossVectors(n, t1);
+    for (let i = 0; i < 4; i++) {
+      if (st.n >= st.cap) st = newStroke('sprinkles');
+      const a = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * 0.007;
+      const q = p.clone().addScaledVector(t1, Math.cos(a) * rr).addScaledVector(t2, Math.sin(a) * rr).addScaledVector(n, 0.0012);
+      _q.setFromUnitVectors(UP, n); _q2.setFromAxisAngle(UP, Math.random() * 6.283); _q.multiply(_q2);
+      _m4.compose(q, _q, _sc.set(1, 1, 1)); st.im.setMatrixAt(st.n, _m4); st.im.setColorAt(st.n, _col.set(SPR_COLS[(Math.random() * SPR_COLS.length) | 0])); st.n++;
+    }
+    st.im.count = st.n; st.im.instanceMatrix.needsUpdate = true; if (st.im.instanceColor) st.im.instanceColor.needsUpdate = true;
+    return st;
+  }
+  function decoDown(e) {
+    const D = S.deco, hit = decoHit(e); D.down = true; D.stroke = null; if (!hit) return;
+    if (D.tool === 'pearls') {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.0026, 14, 10), new THREE.MeshStandardMaterial({color: D.color, roughness: .15, metalness: .25}));
+      m.position.copy(hit.p).addScaledVector(hit.n, 0.0016); m.castShadow = true; decoGroup().add(m); D.history.push(m); SFX.click(); renderActions(); return;
+    }
+    if (D.tool === 'swirl') {
+      const m = new THREE.Mesh(swirlGeo(), new THREE.MeshStandardMaterial({color: D.color, roughness: .5}));
+      const big = S.method === 'muffin' || S.method === 'pan' || S.method === 'loaf';
+      m.scale.setScalar(big ? 1 : 0.62); m.position.copy(hit.p).y -= 0.002; m.rotation.y = Math.random() * 6; m.castShadow = true; m.userData.decoTarget = true;
+      decoGroup().add(m); D.history.push(m); D.targets.push(m); SFX.batter(); renderActions(); return;
+    }
+    const st = newStroke(D.tool);
+    if (D.tool === 'icing') { st.last = {p: hit.p.clone(), n: hit.n.clone()}; D.stroke = addBead(st, hit.p, hit.n, D.tip === 'thin' ? 0.0016 : 0.0028); }
+    else { D.stroke = addSprinkles(st, hit.p, hit.n); D.sprT = performance.now(); SFX.sprinkle(); }
+    renderActions();
+  }
+  function decoMove(e) {
+    const D = S.deco; if (!D.down || !D.stroke) return;
+    const hit = decoHit(e); if (!hit) { if (D.stroke.kind === 'icing') D.stroke.last = null; return; }
+    if (D.stroke.kind === 'icing') {
+      const r = D.tip === 'thin' ? 0.0016 : 0.0028, sp = r * 0.7;
+      let st = D.stroke;
+      if (!st.last) { st.last = {p: hit.p.clone(), n: hit.n.clone()}; D.stroke = addBead(st, hit.p, hit.n, r); return; }
+      const dist = st.last.p.distanceTo(hit.p); if (dist < sp) return;
+      const steps = Math.min(30, Math.floor(dist / sp));
+      for (let i = 1; i <= steps; i++) { const t = i / steps; st = addBead(st, st.last.p.clone().lerp(hit.p, t), st.last.n.clone().lerp(hit.n, t).normalize(), r); }
+      st.last = {p: hit.p.clone(), n: hit.n.clone()}; D.stroke = st;
+    } else {
+      const now = performance.now(); if (now - (D.sprT || 0) < 30) return; D.sprT = now;
+      D.stroke = addSprinkles(D.stroke, hit.p, hit.n); SFX.sprinkle();
+    }
+  }
+  function decoUp() { if (S && S.deco) { S.deco.down = false; S.deco.stroke = null; } }
+  function decoUndo() {
+    const D = S.deco, o = D.history.pop(); if (!o) return;
+    decoGroup().remove(o); const i = D.targets.indexOf(o); if (i >= 0) D.targets.splice(i, 1);
+    renderActions();
+  }
+  function decoDone() {
+    const D = S.deco;
+    S.decorated = S.decorated || D.history.length > 0;
+    S.phase = 'done';
+    const res = SIM.judge({recipe: S.recipe, free: S.free, method: S.method, grams: S.grams, tech: S.tech, items: S.items, decorated: S.decorated});
+    S.result = res; if (!S.free) saveBest(S.recipe.id, res.stars);
+    goView(S.method === 'griddle' ? 'rack' : 'rack'); renderAll(); showResults();
+  }
+
+  // ----- cut a slice (results) -----
+  function sliceKind() {
+    if (!S || !S.items.length || S.recipe.after === 'cakepop') return null;
+    if (S.method === 'loaf' || (S.method === 'pan' && S.recipe.pan === 'loaf')) return 'loaf';
+    if (S.method === 'pan' && S.recipe.pan === 'round') return 'round';
+    if (S.method === 'pan' && S.recipe.pan === 'square') return 'square';
+    return null;
+  }
+  function resultGroup() { if (!R.resultGroup) { R.resultGroup = new THREE.Group(); scene.add(R.resultGroup); } return R.resultGroup; }
+  function crumbMat(it, scale) {
+    const base = it.base.clone(); const c = dough.dark ? base.multiplyScalar(0.9) : SIM.bakedColor(base, it.B * 0.1, false).lerp(new THREE.Color(1, 1, 1), 0.08);
+    const t = (dough.confetti || TX.crumb()).clone(); t.repeat.set(scale, scale); t.needsUpdate = true;
+    return new THREE.MeshStandardMaterial({color: c, roughness: .9, map: t, side: THREE.DoubleSide});
+  }
+  function cutSlice() {
+    const kind = sliceKind(); if (!kind || S.sliced) return; S.sliced = true;
+    const it = S.items[0], target = it.mesh;
+    const b = new THREE.Box3().setFromObject(target), c = b.getCenter(new THREE.Vector3());
+    const crustCol = (target.userData.crust ? target.userData.crust.material : target.material).color.clone();
+    const crust = new THREE.MeshStandardMaterial({color: crustCol, roughness: .65, map: TX.mottle()});
+    if (kind !== 'square') S.pan.children.forEach(ch => { if (ch !== S.pan.userData.fill) ch.visible = false; });
+    const G = resultGroup();
+    if (kind === 'loaf') {
+      const len = b.max.x - b.min.x, w = (b.max.z - b.min.z) * 0.96, tot = (b.max.y - b.min.y) * 0.97, bodyH = tot * 0.6;
+      const sh = new THREE.Shape(); sh.moveTo(-w / 2, 0); sh.lineTo(w / 2, 0); sh.lineTo(w / 2, bodyH);
+      sh.quadraticCurveTo(w / 2 * 0.98, tot * 1.05, 0, tot); sh.quadraticCurveTo(-w / 2 * 0.98, tot * 1.05, -w / 2, bodyH); sh.closePath();
+      target.scale.x *= 0.86; target.position.x -= len * 0.07;
+      const endX = b.min.x + len * 0.86;
+      const face = new THREE.Mesh(new THREE.ShapeGeometry(sh), crumbMat(it, 9)); face.rotation.y = Math.PI / 2; face.position.set(endX + 0.0006, b.min.y, c.z); G.add(face);
+      const sg = new THREE.ExtrudeGeometry(sh, {depth: 0.014, bevelEnabled: true, bevelThickness: 0.001, bevelSize: 0.0015, bevelSegments: 2});
+      const slice = new THREE.Mesh(sg, [crumbMat(it, 9), crust]); slice.rotation.x = -Math.PI / 2; slice.rotation.z = 0.25;
+      slice.position.set(c.x + len * 0.38, b.min.y + 0.002, b.max.z + tot * 0.75); slice.castShadow = true; G.add(slice);
+    } else if (kind === 'round') {
+      target.visible = false;
+      const r = (b.max.x - b.min.x) / 2 * 0.99, h = (b.max.y - b.min.y) * 0.93, gap = 0.75;
+      const top = new THREE.MeshStandardMaterial({color: crustCol, roughness: .7, map: TX.mottle()}), cm = crumbMat(it, 6);
+      const cake = (start, len) => { const g2 = new THREE.Group();
+        const cy = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 64, 1, false, start, len).translate(0, h / 2, 0), [crust, top, top]); cy.castShadow = true; g2.add(cy);
+        [start, start + len].forEach(th => { const f = new THREE.Mesh(new THREE.PlaneGeometry(r, h).translate(r / 2, h / 2, 0), cm); f.rotation.y = th - Math.PI / 2; g2.add(f); });
+        return g2; };
+      const main = cake(gap / 2, Math.PI * 2 - gap); main.position.set(c.x, b.min.y, c.z); G.add(main);
+      const wedge = cake(-gap / 2, gap); wedge.position.set(c.x, b.min.y, c.z + 0.07); G.add(wedge);
+    } else if (kind === 'square') {
+      target.visible = false;
+      const W = b.max.x - b.min.x, Dp = b.max.z - b.min.z, h = (b.max.y - b.min.y), n = 4, gp = 0.003, pw = (W - gp * (n - 1)) / n, pd = (Dp - gp * (n - 1)) / n;
+      const cm = crumbMat(it, 12), top = new THREE.MeshStandardMaterial({color: crustCol, roughness: dough.dark ? .4 : .7, map: TX.mottle(), bumpMap: dough.bump, bumpScale: 0.002});
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+        const pc = new THREE.Mesh(new THREE.BoxGeometry(pw, h, pd), [cm, cm, top, top, cm, cm]); pc.castShadow = true;
+        pc.position.set(b.min.x + pw / 2 + i * (pw + gp), b.min.y + h / 2, b.min.z + pd / 2 + j * (pd + gp));
+        if (i === n - 1 && j === n - 1) { pc.position.x += 0.02; pc.position.z += 0.06; pc.position.y = TOP + 0.03 + h / 2; pc.rotation.y = 0.3; }
+        G.add(pc);
+      }
+    }
+    SFX.stamp();
+    $('results').classList.add('hidden'); $('btnBackRes').classList.remove('hidden'); $('btnSlice').classList.add('hidden');
+  }
   function addTopping() {
     if (S.topped) return; S.topped = true; S.tech.topped = true;
     const kiss = S.recipe.topping === 'kiss';
@@ -1253,9 +1431,11 @@
     $('resBars').innerHTML = Object.entries(r.scores).map(([k, v]) => `<div class="bar"><span>${k}</span><div class="meter"><i style="width:${Math.round(v * 100)}%;background:${v > .8 ? 'var(--good)' : v > .5 ? 'var(--warn)' : 'var(--bad)'}"></i></div><em>${Math.round(v * 100)}</em></div>`).join('');
     const notes = r.notes.slice().sort((a, b) => (a.good === b.good ? 0 : a.good ? 1 : -1));
     $('resNotes').innerHTML = notes.map(n => `<li class="${n.good ? 'good' : 'bad'}">${n.t}</li>`).join('');
-    $('btnDecorate').classList.toggle('hidden', S.method !== 'cutout');
+    $('btnDecorate').classList.toggle('hidden', false);
+    $('btnSlice').classList.toggle('hidden', !sliceKind() || !!S.sliced);
     $('results').classList.remove('hidden');
   }
+  $('btnSlice').onclick = () => cutSlice();
   $('btnLook').onclick = () => { $('results').classList.add('hidden'); $('btnBackRes').classList.remove('hidden'); };
   $('btnBackRes').onclick = () => { $('results').classList.remove('hidden'); $('btnBackRes').classList.add('hidden'); };
   $('btnAgain').onclick = () => start(S.free ? RECIPES[0] : S.recipe, S.free);
@@ -1276,7 +1456,7 @@
   //                               DECORATE
   // =====================================================================
   const deco = {idx: 0, color: ICING[0], size: 8, canvases: [], drawing: false, last: null};
-  $('btnDecorate').onclick = openDecorate;
+  $('btnDecorate').onclick = () => enterDeco();
   function openDecorate() {
     $('results').classList.add('hidden'); $('decorate').classList.remove('hidden');
     const cs = $('decoColors'); cs.innerHTML = '';
@@ -1399,10 +1579,11 @@
     const h = K.pickAt(e.clientX, e.clientY);
     click(h, e);
   });
-  addEventListener('pointerup', () => { mouse.down = false; mixerOn = false; rolling = false; SFX.mixer(false); SFX.rolling(false); if (S && S.pour) setPour(false); });
+  addEventListener('pointerup', () => { decoUp(); mouse.down = false; mixerOn = false; rolling = false; SFX.mixer(false); SFX.rolling(false); if (S && S.pour) setPour(false); });
 
   let rolling = false;
   function click(h, e) {
+    if (S.phase === 'decorate') { decoDown(e); return; }
     const id = h && h.id;
     if (S.phase === 'prep') {
       if (!id) return;
@@ -1439,6 +1620,7 @@
 
   function drag(e, dist) {
     if (!S) return;
+    if (S.phase === 'decorate') { decoMove(e); return; }
     if (S.phase === 'prep' && S.tool && S.tool !== 'mixer') {
       const p = K.rayPlane(e.clientX, e.clientY, R.bowl.position.y + 0.06);
       if (!p) return;

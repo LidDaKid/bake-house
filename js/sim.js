@@ -22,7 +22,7 @@ const SIM = (() => {
 
   // ---------- color ----------
   const C = s => new THREE.Color(s);
-  const STOPS = [[0, null], [1, C('#c07a38')], [1.8, C('#86491f')], [2.6, C('#432310')], [3.6, C('#140d09')]];
+  const STOPS = [[0, null], [1, C('#b36a2b')], [1.8, C('#7e421b')], [2.6, C('#432310')], [3.6, C('#140d09')]];
   // browning as a multiplier on the dough color, so dark doughs only ever get darker
   const REF = C('#efdcb6');
   const FACT = STOPS.map(([b, c]) => [b, c ? new THREE.Color(Math.min(1, c.r / REF.r), Math.min(1, c.g / REF.g), Math.min(1, c.b / REF.b)) : new THREE.Color(1, 1, 1)]);
@@ -236,6 +236,9 @@ const SIM = (() => {
       const c = new THREE.Mesh(new THREE.CircleGeometry(0.0015 + Math.random() * 0.002, 8), bm);
       c.rotation.x = -Math.PI / 2; c.position.set(Math.cos(a) * rr, 0.0042, Math.sin(a) * rr); c.visible = false; bub.add(c); }
     m.userData.bub = bub;
+    if (dough.pancakeBits) { const pb = dough.pancakeBits, bm2 = new THREE.MeshStandardMaterial({color: pb.color, roughness: .3});
+      for (let i = 0; i < pb.n; i++) { const an = Math.random() * 6.28, rr = Math.sqrt(Math.random()) * r * 0.75;
+        const bb = new THREE.Mesh(new THREE.SphereGeometry(pb.r, 10, 8), bm2); bb.scale.y = 0.7; bb.position.set(Math.cos(an) * rr, 0.0036, Math.sin(an) * rr); bb.castShadow = true; m.add(bb); } }
     return {kind: 'pancake', pancake: true, mesh: m, r, mass, Ti: ROOM, side: [0, 0], cookT: [0, 0], down: 0, flips: 0,
       overT: 0, maxTi: ROOM, base: dough.color.clone(), bb: 1, kf: 1, target: 198};
   }
@@ -276,7 +279,6 @@ const SIM = (() => {
       const spring = 1 + it.springMax * s;
       it.mesh.scale.y = it.proofScale * spring * (it.sunk ? 0.85 : 1);
       it.mesh.userData.crust.material.color.copy(bakedColor(it.base, it.B, false));
-      it.mesh.userData.body.material.color.copy(bakedColor(it.base, it.B * 0.8, false));
     } else if (it.kind === 'pancake') {
       const m = it.mesh;
       // top (material 1) shows side[1-down] when not flipped; geometry top = +y
@@ -295,18 +297,27 @@ const SIM = (() => {
 
   // ---------- bread loaf mesh ----------
   function makeLoaf(pan, dough) {
-    const u = pan.userData, w = u.w - 0.008, d = u.d - 0.008;
-    const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(w, 0.03, d), new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .75}));
-    body.position.y = 0.015; g.add(body);
-    const dg = new THREE.SphereGeometry(1, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2);
-    const p = dg.attributes.position;
-    for (let i = 0; i < p.count; i++) { const n = TX.fbm(p.getX(i) * 3, p.getZ(i) * 3, 3); p.setY(i, p.getY(i) * (0.92 + n * .15)); }
-    dg.computeVertexNormals();
-    const crust = new THREE.Mesh(dg, new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .6, bumpMap: dough.bump, bumpScale: 0.002, map: TX.mottle()}));
-    crust.scale.set(w / 2 * 1.02, 0.022, d / 2 * 1.05); crust.position.y = 0.03; g.add(crust);
-    g.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
-    g.userData.crust = crust; g.userData.body = body;
+    // one piece: straight sides in the pan, a crown that puffs over the rim + rounds into a domed top
+    const u = pan.userData, w = u.w - 0.008, d = u.d - 0.008, H = 0.052;
+    const geo = new THREE.BoxGeometry(w, H, d, 22, 16, 12); geo.translate(0, H / 2, 0);
+    const p = geo.attributes.position, col = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const k = Math.max(0, (y / H - 0.38) / 0.62);
+      const over = k > 0 && k < 0.4 ? 1 + 0.06 * Math.sin(Math.PI * k / 0.4) : 1;
+      const sz = Math.pow(Math.max(0, Math.cos(Math.min(1, k) * Math.PI / 2)), 0.5) * over, sx = (1 - 0.14 * k * k) * over;
+      const n = (TX.fbm(x * 40 + 3, z * 40, 3) - .5) * 0.003 * k;
+      const zr = z / (d / 2), xr = x / (w / 2);
+      y += 0.42 * H * k * (1 - zr * zr) * (1 - Math.pow(Math.abs(xr), 4));
+      x *= sx; z *= sz; y += n;
+      p.setXYZ(i, x, y, z);
+      const c = k > 0 ? 1 - 0.24 * k : 1.04; col[i * 3] = c; col[i * 3 + 1] = c * 0.98; col[i * 3 + 2] = c * 0.95;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
+    const mat = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .62, bumpMap: dough.bump, bumpScale: 0.002, map: TX.mottle(), vertexColors: true});
+    const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true;
+    const g = new THREE.Group(); g.add(m);
+    g.userData.crust = m; g.userData.body = m;
     return baseItem({kind: 'loaf', mesh: g, base: dough.color.clone(), proofScale: 1});
   }
 

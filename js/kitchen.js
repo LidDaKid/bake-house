@@ -267,37 +267,65 @@ const K = (() => {
     };
     const lab = (text, bg, fg, extra = {}) => std(0xffffff, .65, 0, {map: TX.label(Object.assign({text, bg, fg}, extra))});
     const plain = c => std(c, .6);
+    const clampN = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
+    const deform = (geo, fn) => { const p = geo.attributes.position, v = new THREE.Vector3();
+      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); fn(v); p.setXYZ(i, v.x, v.y, v.z); } geo.computeVertexNormals(); return geo; };
+    const roundBox = (w, h, d, r, seg = 6) => { const inner = new THREE.Vector3(w / 2 - r, h / 2 - r, d / 2 - r), c = new THREE.Vector3();
+      return deform(new THREE.BoxGeometry(w, h, d, seg, seg, seg), v => { c.set(clampN(v.x, -inner.x, inner.x), clampN(v.y, -inner.y, inner.y), clampN(v.z, -inner.z, inner.z));
+        const off = v.clone().sub(c); if (off.lengthSq() > 1e-12) v.copy(c.add(off.setLength(r))); }); };
+    const lathe = (pts, seg = 40) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
     const boxPkg = (id, w, h, d, labelMat, sideCol, topCol) => {
       const [x, z] = place[id]; const g = group(x, TOP, z);
       const side = plain(sideCol), topm = plain(topCol || sideCol);
-      const b = mesh(new THREE.BoxGeometry(w, h, d), [side, side, topm, topm, labelMat, side], 0, h / 2, 0, g);
+      mesh(roundBox(w, h, d, Math.min(w, d) * 0.07), [side, side, topm, topm, labelMat, side], 0, h / 2, 0, g);
       return g;
     };
+    // slouchy paper bag: bulgy sides, pinched + folded top, a little crumpled
     const bag = (id, w, h, d, text, bg, fg, band) => {
-      const g = boxPkg(id, w, h, d, lab(text, bg, fg, {band, w: 256, h: 384, size: 54}), bg);
-      // folded top
-      const f = box(w * .96, 0.03, d * .55, plain(bg), 0, h + 0.012, 0, g); f.rotation.x = 0.1;
+      const [x, z] = place[id]; const g = group(x, TOP, z);
+      const lm = lab(text, bg, fg, {band, w: 256, h: 384, size: 54}), side = std(new THREE.Color(bg), .8);
+      const geo = deform(new THREE.BoxGeometry(w, h, d, 6, 16, 5), v => {
+        const ny = (v.y + h / 2) / h, top = ny > 0.8 ? (ny - 0.8) / 0.2 : 0;
+        const bulge = 1 + 0.09 * Math.sin(Math.PI * Math.min(ny, 0.85) / 0.85);
+        v.x *= bulge * (1 + 0.05 * top); v.z *= bulge * (1 - 0.86 * top);
+        v.z += (TX.fbm(v.x * 70 + 3, v.y * 70, 2) - .5) * 0.006; v.x += (TX.fbm(v.z * 70, v.y * 60 + 9, 2) - .5) * 0.004;
+      });
+      const m = mesh(geo, [side, side, side, side, lm, side], 0, h / 2, 0, g); m.rotation.z = (Math.random() - .5) * 0.04;
+      const fold = mesh(roundBox(w * 1.06, 0.022, 0.01, 0.003, 3), side, 0, h - 0.006, 0.003, g); fold.rotation.x = -0.35;
       return g;
     };
+    // tin / jar: rims + lid
     const can = (id, r, h, text, bg, fg, lidCol, opt = {}) => {
       const [x, z] = place[id]; const g = group(x, TOP, z);
       const lm = lab(text, bg, fg, Object.assign({w: 512, h: 256, size: 64}, opt));
       lm.map.wrapS = THREE.RepeatWrapping; lm.map.repeat.x = 1; lm.map.offset.x = 0.25;
-      mesh(new THREE.CylinderGeometry(r, r, h, 36, 1, false), [lm, plain(lidCol), plain(lidCol)], 0, h / 2, 0, g);
-      cyl(r * 1.02, r * 1.02, 0.012, std(lidCol, .4, .3), 0, h + 0.006, 0, g);
+      const metal = std(lidCol, .3, .6);
+      mesh(new THREE.CylinderGeometry(r, r, h, 40, 1, true), lm, 0, h / 2, 0, g);
+      mesh(lathe([[0, 0], [r * 0.98, 0], [r, 0.004], [r, 0.006]]), metal, 0, 0, 0, g);
+      mesh(lathe([[0, 0.01], [r * 1.03, 0.01], [r * 1.05, 0.004], [r * 1.05, -0.006], [r * 1.0, -0.008]]), metal, 0, h + 0.004, 0, g);
+      const rim = mesh(new THREE.TorusGeometry(r * 1.01, 0.0022, 6, 40), metal, 0, 0.004, 0, g); rim.rotation.x = Math.PI / 2;
       return g;
     };
+    const jar = (id, r, h, text, bg, fg, lidCol, bodyCol) => {
+      const [x, z] = place[id]; const g = group(x, TOP, z);
+      mesh(lathe([[0, 0], [r * 0.9, 0], [r, 0.008], [r, h * 0.8], [r * 0.88, h * 0.9], [r * 0.82, h * 0.92], [r * 0.82, h]]), std(bodyCol, .35), 0, 0, 0, g);
+      const lm = lab(text, bg, fg, {w: 512, h: 256, size: 60}); lm.map.wrapS = THREE.RepeatWrapping; lm.map.offset.x = .25;
+      mesh(new THREE.CylinderGeometry(r * 1.004, r * 1.004, h * 0.5, 40, 1, true), lm, 0, h * 0.42, 0, g);
+      const lid = mesh(lathe([[0, 0.022], [r * 0.86, 0.022], [r * 0.88, 0.019], [r * 0.88, 0], [r * 0.84, 0]], 40), std(lidCol, .4), 0, h - 0.004, 0, g);
+      return g;
+    };
+    // glass bottle with a real shoulder + neck
     const bottle = (id, r, h, neckR, text, bg, fg, glassCol, liquidCol, capCol) => {
       const [x, z] = place[id]; const g = group(x, TOP, z);
-      const gm = new THREE.MeshPhysicalMaterial({color: glassCol, roughness: .1, metalness: 0, transparent: true, opacity: .55});
-      mesh(new THREE.CylinderGeometry(r, r, h, 32), gm, 0, h / 2, 0, g);
-      if (liquidCol) mesh(new THREE.CylinderGeometry(r * .92, r * .92, h * .78, 32), std(liquidCol, .2), 0, h * .4, 0, g);
-      mesh(new THREE.CylinderGeometry(neckR, r, h * .22, 32), gm, 0, h + h * .11, 0, g);
-      cyl(neckR * 1.1, neckR * 1.1, h * .12, std(capCol, .4), 0, h * 1.28, 0, g);
+      const gm = new THREE.MeshPhysicalMaterial({color: glassCol, roughness: .08, metalness: 0, transparent: true, opacity: .5, side: THREE.DoubleSide});
+      mesh(lathe([[0, 0], [r * 0.94, 0], [r, 0.006], [r, h * 0.66], [r * 0.93, h * 0.76], [neckR * 1.3, h * 0.92], [neckR, h * 1.0], [neckR, h * 1.14]]), gm, 0, 0, 0, g);
+      if (liquidCol) mesh(lathe([[0, 0.003], [r * 0.9, 0.003], [r * 0.92, 0.008], [r * 0.92, h * 0.6], [0, h * 0.6]]), std(liquidCol, .15), 0, 0, 0, g);
+      mesh(lathe([[0, h * 0.1], [neckR * 1.18, h * 0.1], [neckR * 1.18, 0.002], [neckR * 1.1, 0]], 24), std(capCol, .45), 0, h * 1.1, 0, g);
       if (text) { const lm = lab(text, bg, fg, {w: 512, h: 256, size: 70}); lm.map.offset.x = .25; lm.map.wrapS = THREE.RepeatWrapping;
-        const l = mesh(new THREE.CylinderGeometry(r * 1.01, r * 1.01, h * .45, 32, 1, true), lm, 0, h * .45, 0, g); }
+        mesh(new THREE.CylinderGeometry(r * 1.01, r * 1.01, h * .42, 40, 1, true), lm, 0, h * .34, 0, g); }
       return g;
     };
+    R.kitHelpers = {roundBox, lathe, deform};
 
     R.ing.flour = bag('flour', 0.15, 0.24, 0.09, 'FLOUR', '#f4f0e8', '#2a4f8a', '#cfdcf0');
     R.ing.sugar = bag('sugar', 0.14, 0.22, 0.085, 'SUGAR', '#fbfbfb', '#d23e6e', '#f8d2df');
@@ -307,10 +335,11 @@ const K = (() => {
     // milk jug
     { const [x, z] = place.milk; const g = group(x, TOP, z);
       const lm = lab('MILK', '#ffffff', '#3a6fb8', {band: '#dbe8f8', w: 256, h: 384});
-      const wm = std(0xfbfbf8, .35);
-      mesh(new THREE.BoxGeometry(0.1, 0.2, 0.1), [wm, wm, wm, wm, lm, wm], 0, 0.1, 0, g);
-      mesh(new THREE.CylinderGeometry(0.025, 0.05, 0.05, 20), wm, 0, 0.225, 0, g);
-      cyl(0.026, 0.026, 0.02, std(0x3a6fb8, .4), 0, 0.26, 0, g);
+      const wm = new THREE.MeshPhysicalMaterial({color: 0xfbfbf6, roughness: .35, transmission: 0, clearcoat: .3});
+      mesh(roundBox(0.1, 0.19, 0.1, 0.02), [wm, wm, wm, wm, lm, wm], 0, 0.095, 0, g);
+      mesh(lathe([[0.045, 0], [0.04, 0.02], [0.022, 0.045], [0.02, 0.055]], 28), wm, 0, 0.185, 0, g);
+      mesh(lathe([[0, 0.02], [0.022, 0.02], [0.023, 0.017], [0.023, 0], [0.021, 0]], 24), std(0x3a6fb8, .4), 0, 0.238, 0, g);
+      const hd = mesh(new THREE.TorusGeometry(0.035, 0.009, 8, 20, Math.PI * 0.95), wm, 0.03, 0.15, 0, g); hd.rotation.set(0, Math.PI / 2, -Math.PI / 2 + 0.3);
       R.ing.milk = g; }
     R.ing.oil = bottle('oil', 0.035, 0.2, 0.014, 'OIL', '#f6e7a8', '#6b5a10', 0xfff3b0, 0xe8c94f, 0xe8c94f);
     // water pitcher
@@ -320,19 +349,22 @@ const K = (() => {
       mesh(new THREE.CylinderGeometry(0.05, 0.046, 0.13, 32), new THREE.MeshPhysicalMaterial({color: 0xbfe0f0, roughness: .05, transparent: true, opacity: .45}), 0, 0.068, 0, g);
       const h = mesh(new THREE.TorusGeometry(0.04, 0.008, 8, 20, Math.PI), gm, 0.055, 0.1, 0, g); h.rotation.z = -Math.PI / 2;
       R.ing.water = g; }
-    R.ing.molasses = can('molasses', 0.04, 0.12, 'MOLASSES', '#f0e0b0', '#4a2008', 0x2b1408);
+    R.ing.molasses = jar('molasses', 0.04, 0.12, 'MOLASSES', '#f0e0b0', '#4a2008', 0x2b1408, 0x2a1408);
     // butter dish
     { const [x, z] = place.butter; const g = group(x, TOP, z);
-      const dish = cyl(0.09, 0.08, 0.012, std(0xffffff, .2), 0, 0.006, 0, g); dish.scale.z = .6;
-      R.butterBlock = box(0.12, 0.034, 0.045, std(0xf6dd86, .45), 0, 0.03, 0, g);
+      const dish = mesh(lathe([[0, 0], [0.075, 0], [0.085, 0.008], [0.09, 0.012], [0.087, 0.013], [0.074, 0.005], [0, 0.005]], 48), std(0xffffff, .15), 0, 0, 0, g); dish.scale.z = .6;
+      R.butterBlock = mesh(roundBox(0.12, 0.032, 0.032, 0.004), std(0xf6dd86, .42), 0, 0.022, 0, g);
+      const wrap = mesh(roundBox(0.055, 0.035, 0.035, 0.003, 3), std(0xffffff, .7, 0, {map: TX.label({text: 'BUTTER', bg: '#ffffff', fg: '#2c63b8', w: 256, h: 128, size: 40})}), 0.034, 0, 0, R.butterBlock);
       R.ing.butter = g; }
     // egg carton
     { const [x, z] = place.egg; const g = group(x, TOP, z);
-      box(0.2, 0.04, 0.1, std(0xc9c0b4, .95), 0, 0.02, 0, g);
+      const pulp = std(0xcdc4b6, .98, 0, {bumpMap: TX.lumps(.2), bumpScale: 0.001});
+      mesh(roundBox(0.2, 0.035, 0.1, 0.008), pulp, 0, 0.0175, 0, g);
+      const lid = mesh(roundBox(0.2, 0.03, 0.1, 0.008), pulp, 0, 0.05, -0.08, g); lid.rotation.x = -1.2;
       R.eggs = [];
-      const em = std(0xf3e8da, .55);
-      for (let i = 0; i < 6; i++) { const e = mesh(new THREE.SphereGeometry(0.022, 20, 14), em, -0.075 + (i % 3) * 0.075 * 0.75 + (i % 3) * 0.02, 0.055, i < 3 ? -0.022 : 0.022, g);
-        e.position.x = -0.06 + (i % 3) * 0.06; e.scale.y = 1.3; R.eggs.push(e); }
+      const eggPts = []; for (let i = 0; i <= 18; i++) { const a = i / 18 * Math.PI, y = -Math.cos(a); eggPts.push([Math.sin(a) * (1 - 0.13 * y) * 0.021, (y + 1) * 0.0285]); }
+      const eg = lathe(eggPts, 28), em = std(0xf1e4d2, .5);
+      for (let i = 0; i < 6; i++) { const e = mesh(eg, em, -0.06 + (i % 3) * 0.06, 0.02, i < 3 ? -0.022 : 0.022, g); e.rotation.z = (Math.random() - .5) * .2; R.eggs.push(e); }
       R.ing.egg = g; }
     // two floating shelves
     { const S1 = TOP + 0.3, S2 = TOP + 0.48, wood = std(0x6a4630, .6), iron = std(0x1c1418, .4, .5);
@@ -342,7 +374,7 @@ const K = (() => {
       R.ing.pumpkin = can('pumpkin', 0.038, 0.1, 'PUMPKIN', '#e07a1e', '#ffffff', 0xb8b4b2);
       R.ing.cornmeal = bag('cornmeal', 0.1, 0.13, 0.055, 'CORN\nMEAL', '#f0c850', '#7a3a10', '#fbe7a8');
       R.ing.cake_mix = boxPkg('cake_mix', 0.11, 0.14, 0.035, lab('STRAWBERRY\nCAKE MIX', '#f4a3b8', '#7a1f2e', {w: 256, h: 384, size: 44}), '#f4a3b8');
-      R.ing.peanut_butter = can('peanut_butter', 0.04, 0.09, 'PEANUT\nBUTTER', '#f4e2c0', '#8a4a1a', 0xd23e3e, {size: 50});
+      R.ing.peanut_butter = jar('peanut_butter', 0.04, 0.09, 'PEANUT\nBUTTER', '#f4e2c0', '#8a4a1a', 0xd23e3e, 0xc8873e);
       R.ing.honey = bottle('honey', 0.028, 0.075, 0.011, 'HONEY', '#ffe7a0', '#8a5a10', 0xffc040, 0xe0a020, 0x222222);
       R.ing.cream_of_tartar = bottle('cream_of_tartar', 0.02, 0.065, 0.018, 'TARTAR', '#ffffff', '#555555', 0xffffff, 0xf4f4f4, 0x2b1d22);
       R.ing.sprinkles = bottle('sprinkles', 0.022, 0.07, 0.02, 'SPRINKLES', '#ffffff', '#e8679a', 0xffffff, 0xff7aa8, 0x5ad18a);
@@ -363,10 +395,16 @@ const K = (() => {
       R.ing.blueberries = g; }
     // bananas
     { const g = group(-0.4, TOP, -1.16); R.bananas = [];
-      const bm = std(0xf2d24a, .5), tip = std(0x3a2a14, .7);
-      for (let i = 0; i < 3; i++) { const b = mesh(new THREE.TorusGeometry(0.07, 0.016, 10, 24, 1.9), bm, 0, 0.018 + i * 0.012, i * 0.012 - 0.012, g);
-        b.rotation.set(-Math.PI / 2, 0, 0.7 + i * 0.12); b.scale.set(1, 1, 0.85);
-        const c = mesh(new THREE.SphereGeometry(0.008, 8, 6), tip, Math.cos(0) * 0.07, 0, 0, b); R.bananas.push(b); }
+      const bm = std(0xf0cf45, .5, 0, {map: TX.speckle([255, 255, 255], 20, '#6a4a20')}), tip = std(0x3a2a14, .7), stem = std(0x8a7a3a, .7);
+      for (let i = 0; i < 3; i++) {
+        const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(-0.085, 0, 0), new THREE.Vector3(0, 0, 0.055), new THREE.Vector3(0.085, 0, 0.01));
+        const tg = new THREE.TubeGeometry(curve, 28, 0.016, 7, false), p = tg.attributes.position, v = new THREE.Vector3();
+        for (let k = 0; k <= 28; k++) { const t = k / 28, c = curve.getPointAt(t), f = Math.pow(Math.sin(Math.PI * (0.06 + t * 0.88)), 0.55);
+          for (let j = 0; j <= 7; j++) { const idx = k * 8 + j; v.fromBufferAttribute(p, idx).sub(c).multiplyScalar(f).add(c); p.setXYZ(idx, v.x, v.y, v.z); } }
+        tg.computeVertexNormals();
+        const b = mesh(tg, bm, 0, 0.016 + i * 0.013, i * 0.014 - 0.02, g); b.rotation.y = (i - 1) * 0.12;
+        const st = cyl(0.004, 0.006, 0.02, stem, -0.093, 0, 0, b, 8); st.rotation.z = Math.PI / 2 + 0.3;
+        mesh(new THREE.SphereGeometry(0.004, 8, 6), tip, 0.087, 0, 0.01, b); R.bananas.push(b); }
       R.ing.banana = g; }
     R.ing.vanilla = bottle('vanilla', 0.02, 0.08, 0.009, 'VANILLA', '#f2e6d0', '#4a2a14', 0x5a3018, null, 0x222222);
     R.ing.baking_soda = boxPkg('baking_soda', 0.07, 0.1, 0.045, lab('BAKING\nSODA', '#f07a1a', '#ffffff', {w: 256, h: 384, size: 56}), '#f07a1a');

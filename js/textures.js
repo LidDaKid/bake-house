@@ -214,6 +214,18 @@ const TX = (() => {
     const t = tex(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
   }
 
+  // ---- inside-of-cake/bread crumb ----
+  let _crumb = null;
+  function crumb() {
+    if (_crumb) return _crumb;
+    const S = 256;
+    const c = pixels(S, S, (x, y) => { const n = fbm(x * .05, y * .05, 3) - .5; const v = 248 + n * 14; return [v, v - 4, v - 12]; });
+    const g = c.getContext('2d');
+    for (let i = 0; i < 900; i++) { const r = Math.random() < .93 ? .6 + Math.random() * 1.8 : 2.5 + Math.random() * 3.5;
+      g.fillStyle = `rgba(150,115,70,${.2 + Math.random() * .35})`; g.beginPath(); g.ellipse(Math.random() * S, Math.random() * S, r, r * (.5 + Math.random() * .6), Math.random() * 3, 0, 7); g.fill(); }
+    _crumb = tex(c); _crumb.wrapS = _crumb.wrapT = THREE.RepeatWrapping; return _crumb;
+  }
+
   // ---- pastel unicorn swirl ----
   let _uni = null;
   function pastelSwirl() {
@@ -231,5 +243,5 @@ const TX = (() => {
   // ---- canvas for cookie decoration top ----
   function blank(w, h, col) { const c = cv(w, h), g = c.getContext('2d'); g.fillStyle = col; g.fillRect(0, 0, w, h); return c; }
 
-  return { pastelSwirl, mottle, pancakeLace, spots, fbm, vn, cv, tex, woodFloor, marble, tiles, wall, paint, lumps, speckle, parchment, towel, label, nightSky, blank, hex };
+  return { crumb, pastelSwirl, mottle, pancakeLace, spots, fbm, vn, cv, tex, woodFloor, marble, tiles, wall, paint, lumps, speckle, parchment, towel, label, nightSky, blank, hex };
 })();

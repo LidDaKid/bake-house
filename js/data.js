@@ -404,6 +404,15 @@ const RECIPES = [
     steps:['Cream soft butter + sugar','Beat in egg + vanilla','Mix in flour, baking powder + salt','Tint 3 chunks pink, purple + blue, squish them together',
       'Chill the dough 1 hr','Flour the counter, roll ¼ in (6 mm) thick','Cut with the unicorn cutter','Bake 350°F, 8–10 min, barely golden','Decorate'],
   },
+  {
+    id:'bbpancakes', cat:'breakfast', name:'Blueberry Pancakes', method:'griddle', diff:2,
+    ing:{flour:188, sugar:25, baking_powder:8, salt:3, milk:300, egg:50, butter:43, vanilla:4.2, blueberries:148},
+    show:{egg:'1 egg', baking_powder:'2 tsp', salt:'½ tsp', vanilla:'1 tsp', butter:'43 g, melted'},
+    butter:'melted', cream:false,
+    panTemp:360, target:198, brown:1.0, gluten:14, lumpy:true,
+    steps:['Whisk flour, sugar, baking powder + salt','Add milk, egg, melted butter + vanilla — stir until JUST combined','Gently fold in blueberries',
+      'Heat pan to medium, butter it','Pour ¼ cup per pancake','Flip when bubbles pop + edges look set','Cook 1–2 min more'],
+  },
 ];
 
 // structural groups used for judging ratios (relative to flour)
