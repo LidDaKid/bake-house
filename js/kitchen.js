@@ -17,6 +17,7 @@ const K = (() => {
     oven:   {pos: V3(1.78, 0.98, 0.25),  tgt: V3(1.78, 0.42, -1.25)},
     rack:   {pos: V3(2.62, 1.45, -0.55), tgt: V3(2.62, 0.95, -1.27)},
     fridge: {pos: V3(-3.05, 1.3, 0.25), tgt: V3(-3.6, 1.0, -1.2)},
+    cabinet: {pos: V3(-2.0, 1.74, -0.12), tgt: V3(-2.0, 1.84, -1.5)},
     dinner: {pos: V3(2.6, 1.5, -0.45), tgt: V3(2.6, 1.18, -1.45)},
   };
 
@@ -174,7 +175,17 @@ const K = (() => {
         box(dw - 0.012, 0.76, 0.02, cab, dx, 1.95, BACK + 0.345);
         box(0.012, 0.12, 0.025, handle, dx + (i % 2 ? -1 : 1) * (dw / 2 - 0.05), 1.66, BACK + 0.36); }
     };
-    up(-3.2, -1.0); up(2.25, 3.2);
+    // left upper cabinet opens up into the big pantry
+    { const x0 = -3.2, x1 = -1.0, w = x1 - x0, cx = (x0 + x1) / 2, inner = std(0xe8d9c4, .85);
+      box(w, 0.78, 0.02, inner, cx, 1.95, BACK + 0.01);
+      box(w, 0.02, 0.34, cab, cx, 1.56, BACK + 0.17); box(w, 0.02, 0.34, cab, cx, 2.34, BACK + 0.17);
+      box(0.02, 0.78, 0.34, cab, x0 + 0.01, 1.95, BACK + 0.17); box(0.02, 0.78, 0.34, cab, x1 - 0.01, 1.95, BACK + 0.17);
+      [1.82, 2.08].forEach(y => box(w - 0.04, 0.015, 0.3, inner, cx, y, BACK + 0.16));
+      R.cabShelves = [1.57, 1.828, 2.088]; R.cabDoors = [];
+      const n = 4, dw = w / n;
+      for (let i = 0; i < n; i++) { const g = group(x0 + dw * i, 1.95, BACK + 0.345); box(dw - 0.012, 0.76, 0.02, cab, dw / 2, 0, 0, g); box(0.012, 0.12, 0.025, handle, dw - 0.05, -0.29, 0.02, g); R.cabDoors.push(g); }
+      const cl = new THREE.PointLight(0xfff2e0, 0, 1.6, 2); cl.position.set(cx, 2.2, BACK + 0.25); scene.add(cl); R.cabLight = cl; }
+    up(2.25, 3.2);
     // fridge
     const fm = std(0xf6f1ee, .3, .1), fin = std(0xf4f6f7, .5);
     const fz = BACK + 0.36, fx = -3.6;
@@ -464,6 +475,69 @@ const K = (() => {
       R.ing.poppy = bottle('poppy', 0.018, 0.06, 0.016, 'POPPY', '#ffffff', '#2a2a35', 0xffffff, 0x2a2a35, 0x2b1d22);
       [['cream_cheese', 0], ['sour_cream', 0], ['strawberries', 0], ['lemon', 1], ['lime', 1], ['apple', 1], ['condensed_milk', 2], ['egg_whites', 2], ['almond_flour', 2], ['poppy', 3]]
         .forEach(([id, i]) => R.ing[id].position.y = sh[i] + 0.004); }
+    // big pantry cabinet + fridge front row (auto-built)
+    { const fruitish = (id, col, r, n, sx, sy, rough) => { const [x, z] = place[id]; const g = group(x, TOP, z); const fm2 = std(col, rough || .45, 0, {map: TX.speckle([255, 255, 255], 16, null)});
+        for (let i = 0; i < n; i++) { const f = mesh(new THREE.SphereGeometry(r, 16, 12), fm2, (i - (n - 1) / 2) * r * 2.05, r * sy, (i % 2) * 0.008, g); f.scale.set(sx, sy, 1); } return g; };
+      const meat = (id, col, lumps) => { const [x, z] = place[id]; const g = group(x, TOP, z);
+        mesh(roundBox(0.11, 0.014, 0.08, 0.004), std(0xf4f4f0, .9), 0, 0.007, 0, g);
+        const mm = std(col, .55, 0, {bumpMap: TX.lumps(.15), bumpScale: .002});
+        for (let i = 0; i < lumps; i++) { const l = mesh(new THREE.SphereGeometry(0.026, 14, 10), mm, -0.03 + (i % 3) * 0.03, 0.022, -0.012 + Math.floor(i / 3) * 0.024, g); l.scale.set(1.2, 0.45, 0.9); }
+        mesh(roundBox(0.112, 0.04, 0.082, 0.008), new THREE.MeshPhysicalMaterial({color: 0xffffff, roughness: .05, transparent: true, opacity: .22}), 0, 0.022, 0, g);
+        return g; };
+      const SPEC = {
+        // fridge front
+        chicken: () => meat('chicken', 0xf2c4b0, 2), ground_beef: () => meat('ground_beef', 0xb5463c, 4), beef_chunks: () => meat('beef_chunks', 0x9a3a30, 6),
+        bacon: () => meat('bacon', 0xd07a70, 3), sausage: () => meat('sausage', 0xc07a6a, 4), salmon: () => meat('salmon', 0xf08a6a, 1),
+        shrimp: () => meat('shrimp', 0xf2a898, 6), meatballs: () => meat('meatballs', 0x8a4a36, 6),
+        mozzarella: () => bag('mozzarella', 0.09, 0.11, 0.035, 'MOZZ', '#ffffff', '#2c63b8', '#e6eef8'),
+        ricotta: () => jar('ricotta', 0.04, 0.07, 'RICOTTA', '#ffffff', '#2e8b57', 0x2e8b57, 0xffffff),
+        ice_cream: () => jar('ice_cream', 0.05, 0.1, 'ICE\nCREAM', '#fbf3dc', '#7a1f2e', 0x7a1f2e, 0xfbf3dc),
+        broccoli: () => { const [x, z] = place.broccoli; const g = group(x, TOP, z); const st = std(0x8ab85a, .6), hd = std(0x2e7a2e, .8, 0, {bumpMap: TX.lumps(.3), bumpScale: .003});
+          for (let i = 0; i < 3; i++) { cyl(0.008, 0.01, 0.04, st, (i - 1) * 0.03, 0.02, 0, g, 8); const h = mesh(new THREE.SphereGeometry(0.022, 12, 8), hd, (i - 1) * 0.03, 0.05, 0, g); h.scale.y = 0.8; } return g; },
+        // cabinet
+        potato: () => fruitish('potato', 0xb08a58, 0.03, 3, 1.3, 0.85, .9), onion: () => fruitish('onion', 0xc8963a, 0.032, 2, 1, 0.95, .6),
+        carrot: () => { const [x, z] = place.carrot; const g = group(x, TOP, z); const cm = std(0xe8782a, .55);
+          for (let i = 0; i < 3; i++) { const c = mesh(new THREE.ConeGeometry(0.012, 0.13, 10), cm, 0, 0.012 + i * 0.002, (i - 1) * 0.022, g); c.rotation.z = Math.PI / 2; } return g; },
+        celery: () => { const [x, z] = place.celery; const g = group(x, TOP, z); const cm = std(0x9cc86a, .6);
+          for (let i = 0; i < 3; i++) { const c = cyl(0.008, 0.008, 0.14, cm, (i - 1) * 0.018, 0.07, 0, g, 8); } return g; },
+        bell_pepper: () => fruitish('bell_pepper', 0xd6303a, 0.032, 2, 1, 1.05, .3),
+        mushrooms: () => { const [x, z] = place.mushrooms; const g = group(x, TOP, z); const cm = std(0xe0d0b8, .7);
+          for (let i = 0; i < 4; i++) { const c = mesh(new THREE.SphereGeometry(0.018, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), cm, (i % 2 - .5) * 0.04, 0.02, (Math.floor(i / 2) - .5) * 0.035, g); cyl(0.006, 0.007, 0.02, cm, (i % 2 - .5) * 0.04, 0.01, (Math.floor(i / 2) - .5) * 0.035, g, 8); } return g; },
+        veggies: () => bag('veggies', 0.1, 0.14, 0.04, 'PEAS +\nCARROTS', '#7ab83a', '#ffffff', '#ffffff'),
+        beans: () => can('beans', 0.036, 0.1, 'BEANS', '#7a3a2a', '#ffffff', 0xb8b4b2),
+        broth: () => boxPkg('broth', 0.075, 0.17, 0.05, lab('CHICKEN\nBROTH', '#e6c27a', '#7a3a10', {w: 256, h: 384, size: 46}), '#e6c27a'),
+        soy_sauce: () => bottle('soy_sauce', 0.022, 0.1, 0.009, 'SOY', '#f6e7b8', '#3a1a0a', 0x2a1a10, 0x2a1408, 0xd6303a),
+        orange_juice: () => boxPkg('orange_juice', 0.07, 0.16, 0.07, lab('ORANGE\nJUICE', '#f6a21a', '#ffffff', {w: 256, h: 384, size: 46}), '#f6a21a'),
+        cornstarch: () => can('cornstarch', 0.034, 0.1, 'CORN\nSTARCH', '#f6e7b8', '#c8202e', 0xc8202e, {size: 48}),
+        chili_powder: () => bottle('chili_powder', 0.02, 0.08, 0.018, 'CHILI', '#ffffff', '#a8341a', 0xffffff, 0xa8341a, 0x2b1d22),
+        cumin: () => bottle('cumin', 0.02, 0.08, 0.018, 'CUMIN', '#ffffff', '#9a6a2a', 0xffffff, 0x9a6a2a, 0x2b1d22),
+        rice: () => bag('rice', 0.1, 0.15, 0.05, 'RICE', '#ffffff', '#c8202e', '#f6e7b8'),
+        noodles: () => bag('noodles', 0.1, 0.14, 0.05, 'EGG\nNOODLES', '#f6e7b8', '#7a3a10', '#ffffff'),
+        tortilla: () => boxPkg('tortilla', 0.12, 0.03, 0.12, lab('TORTILLAS', '#f6e7b8', '#2e8b57', {w: 256, h: 128, size: 36}), '#efdcae'),
+        bread: () => { const [x, z] = place.bread; const g = group(x, TOP, z); const bm = std(0xd9a060, .6), bag2 = new THREE.MeshPhysicalMaterial({color: 0xffffff, roughness: .1, transparent: true, opacity: .3});
+          mesh(roundBox(0.1, 0.08, 0.13, 0.03), bm, 0, 0.04, 0, g); mesh(roundBox(0.105, 0.085, 0.15, 0.03), bag2, 0, 0.0425, 0, g); return g; },
+        breadcrumbs: () => can('breadcrumbs', 0.036, 0.11, 'BREAD\nCRUMBS', '#2c63b8', '#ffffff', 0x2c63b8, {size: 46}),
+        ketchup: () => bottle('ketchup', 0.024, 0.11, 0.01, 'KETCHUP', '#ffffff', '#b8201a', 0xb8201a, 0xa8181a, 0xffffff),
+        pecans: () => bag('pecans', 0.09, 0.12, 0.04, 'PECANS', '#8a5228', '#ffffff', '#f6e7b8'),
+        cherries: () => jar('cherries', 0.035, 0.1, 'CHERRIES', '#ffffff', '#8a1020', 0x8a1020, 0x6a0818),
+        coconut: () => bag('coconut', 0.09, 0.13, 0.04, 'COCONUT', '#ffffff', '#2c63b8', '#e6eef8'),
+        marshmallows: () => bag('marshmallows', 0.1, 0.13, 0.05, 'MARSH\nMALLOWS', '#ffffff', '#2c63b8', '#e6eef8'),
+        rice_cereal: () => boxPkg('rice_cereal', 0.1, 0.16, 0.04, lab('CRISPY\nRICE', '#2c63b8', '#ffd24a', {w: 256, h: 384, size: 46}), '#2c63b8'),
+        corn_syrup: () => bottle('corn_syrup', 0.025, 0.1, 0.011, 'CORN\nSYRUP', '#ffffff', '#2c63b8', 0xffffff, 0xfbf2d0, 0xd6303a),
+        gelatin: () => boxPkg('gelatin', 0.07, 0.05, 0.03, lab('GELATIN', '#ffffff', '#c8202e', {w: 256, h: 192, size: 40}), '#ffffff'),
+        peppermint: () => jar('peppermint', 0.035, 0.09, 'MINTS', '#ffffff', '#e8303a', 0xe8303a, 0xfff0f0),
+        pesto: () => jar('pesto', 0.032, 0.07, 'PESTO', '#f6e7b8', '#2e6b2a', 0x2e6b2a, 0x4a7a2a),
+        pasta_cooked: () => jar('pasta_cooked', 0.045, 0.08, 'COOKED\nPASTA', '#ffffff', '#7a3a10', 0x7a1f2e, 0xf0d9a0),
+        lasagna_noodles: () => boxPkg('lasagna_noodles', 0.13, 0.06, 0.04, lab('LASAGNA', '#1f4e9a', '#ffffff', {w: 256, h: 128, size: 40}), '#1f4e9a'),
+        shells: () => boxPkg('shells', 0.08, 0.13, 0.04, lab('JUMBO\nSHELLS', '#c8202e', '#ffffff', {w: 256, h: 384, size: 44}), '#c8202e'),
+        candies: () => bag('candies', 0.09, 0.13, 0.04, 'CANDY\nGEMS', '#ffd24a', '#c8202e', '#ffffff'),
+        graham: () => boxPkg('graham', 0.09, 0.14, 0.04, lab('GRAHAM', '#c08a52', '#ffffff', {w: 256, h: 384, size: 44}), '#c08a52'),
+      };
+      const FR = ['chicken', 'ground_beef', 'beef_chunks', 'bacon', 'sausage', 'salmon', 'shrimp', 'meatballs', 'mozzarella', 'ricotta', 'ice_cream', 'broccoli'];
+      FR.forEach((id, i) => { place[id] = [[-3.82, -3.62, -3.42][i % 3], -1.06]; R.ing[id] = SPEC[id](); R.ing[id].position.y = R.fridgeShelves[Math.floor(i / 3)] + 0.004; });
+      const CB = Object.keys(SPEC).filter(k => !FR.includes(k));
+      CB.forEach((id, i) => { const shelf = Math.floor(i / 12), slot = i % 12; place[id] = [-2.95 + slot * 0.166, BACK + 0.17];
+        R.ing[id] = SPEC[id](); R.ing[id].position.y = R.cabShelves[Math.min(2, shelf)] + 0.004; }); }
     // bananas
     { const g = group(-0.4, TOP, -1.16); R.bananas = [];
       const bm = std(0xf0cf45, .5, 0, {map: TX.speckle([255, 255, 255], 20, '#6a4a20')}), tip = std(0x3a2a14, .7), stem = std(0x8a7a3a, .7);
@@ -667,9 +741,28 @@ const K = (() => {
       const gm = std(0xb07a45, .85, 0, {side: THREE.DoubleSide, bumpMap: TX.lumps(.2), bumpScale: 0.0015});
       mesh(new THREE.LatheGeometry([[0, 0.004], [r - 0.002, 0.004], [r - 0.002, 0.03], [r - 0.008, 0.03], [r - 0.008, 0.012], [0, 0.012]].map(([a, b]) => new THREE.Vector2(a, b)), 48), gm, 0, 0, 0, spf);
       spf.userData.area = Math.PI * 0.109 * 0.109 * 1e4; spf.userData.shape = 'round'; spf.userData.size = 0.109; spf.userData.h = h; }
-    R.pans = {square: sq, round: rd, loaf: lf, pie, muffin: mt, ramekins: rmk, springform: spf};
+    const pz = group(0.85, TOP, -1.2);
+    { cyl(0.165, 0.165, 0.006, std(0x6a6668, .35, .75), 0, 0.003, 0, pz, 56); pz.userData.area = Math.PI * 0.15 * 0.15 * 1e4; pz.userData.shape = 'round'; pz.userData.size = 0.15; pz.userData.h = 0.02; }
+    const bd = group(0.85, TOP, -1.2);
+    { const pts = []; const ri = 0.042, ro = 0.118, h = 0.085;
+      pts.push([ri, h], [ri, 0.004], [ro, 0.004], [ro, h], [ro + 0.004, h + 0.004]);
+      const bg = new THREE.LatheGeometry(pts.map(([a, b]) => new THREE.Vector2(a, b)), 64), bp = bg.attributes.position;
+      for (let i = 0; i < bp.count; i++) { const x = bp.getX(i), z = bp.getZ(i), r = Math.hypot(x, z); if (r > ri + 0.01) { const a = Math.atan2(z, x), k = 1 + 0.035 * Math.cos(a * 12); bp.setX(i, x * k); bp.setZ(i, z * k); } }
+      bg.computeVertexNormals(); mesh(bg, std(0x8a7a6a, .35, .7, {side: THREE.DoubleSide}), 0, 0, 0, bd);
+      cyl(ri, ri, h, std(0x8a7a6a, .35, .7), 0, h / 2, 0, bd, 32);
+      bd.userData.area = Math.PI * (ro * ro - ri * ri) * 1e4; bd.userData.shape = 'ring'; bd.userData.ri = ri + 0.003; bd.userData.ro = ro - 0.004; bd.userData.size = ro; bd.userData.h = h; }
+    R.pans = {square: sq, round: rd, loaf: lf, pie, muffin: mt, ramekins: rmk, springform: spf, pizza: pz, bundt: bd};
+    // waffle iron (swaps in for the skillet)
+    { const wi = group(1.6, TOP, -1.12); const bm = std(0x1c1a1c, .35, .5);
+      mesh(R.kitHelpers.roundBox(0.24, 0.05, 0.24, 0.02), bm, 0, 0.025, 0, wi);
+      const gc = TX.cv(128, 128), gg = gc.getContext('2d'); gg.fillStyle = '#2a2628'; gg.fillRect(0, 0, 128, 128); gg.fillStyle = '#121012';
+      for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) gg.fillRect(6 + i * 20, 6 + j * 20, 16, 16);
+      const plate = mesh(new THREE.PlaneGeometry(0.19, 0.19), std(0xffffff, .4, .6, {map: TX.tex(gc)}), 0, 0.0505, 0, wi); plate.rotation.x = -Math.PI / 2; plate.castShadow = false;
+      const lid = group(0, 0.05, -0.12, wi); mesh(R.kitHelpers.roundBox(0.24, 0.04, 0.24, 0.02), bm, 0, 0.02, 0.12, lid); lid.rotation.x = -1.9;
+      cyl(0.008, 0.008, 0.1, std(0xd6303a, .5), 0, 0.03, 0.17, wi, 8).rotation.x = Math.PI / 2;
+      R.waffleIron = wi; R.waffleLid = lid; wi.visible = false; }
     for (const k in R.pans) { const p = R.pans[k]; p.visible = false; p.userData.home = p.position.clone();
-      p.userData.fill = group(0, k === 'pie' ? 0.013 : k === 'springform' ? 0.012 : 0, 0, p); pick(p, 'pan', 'Pan'); }
+      p.userData.fill = group(0, k === 'pie' ? 0.013 : k === 'springform' ? 0.012 : k === 'pizza' ? 0.006 : 0, 0, p); pick(p, 'pan', 'Pan'); }
     R.pans.springform.userData.crustMesh = R.pans.springform.children[3]; R.pans.springform.userData.crustMat = R.pans.springform.children[3].material;
     { const pc = R.pans.pie.children, cm2 = pc[1].material; pc.forEach((c, i) => { if (i >= 2 && c.isMesh) c.material = cm2; }); R.pans.pie.userData.crustMat = cm2; }
 

@@ -226,6 +226,12 @@ const TX = (() => {
     _crumb = tex(c); _crumb.wrapS = _crumb.wrapT = THREE.RepeatWrapping; return _crumb;
   }
 
+  // ---- waffle grid / bacon stripes ----
+  let _waf = null, _bac = null;
+  function waffleTex() { if (_waf) return _waf; const c = cv(128, 128), g = c.getContext('2d'); g.drawImage(mottle().image, 0, 0, 128, 128);
+    g.fillStyle = 'rgba(120,80,40,.45)'; for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) g.fillRect(6 + i * 24, 6 + j * 24, 18, 18); return _waf = tex(c); }
+  function baconTex() { if (_bac) return _bac; const c = cv(128, 64), g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, 128, 64);
+    [8, 26, 44].forEach(y => { g.fillStyle = 'rgba(255,235,225,1)'; g.fillRect(0, y, 128, 7); }); g.fillStyle = 'rgba(180,60,50,.55)'; [0, 16, 34, 52].forEach(y => g.fillRect(0, y, 128, 8)); return _bac = tex(c); }
   // ---- cheesecake cracks ----
   let _cr = null;
   function cracks() {
@@ -261,5 +267,5 @@ const TX = (() => {
   // ---- canvas for cookie decoration top ----
   function blank(w, h, col) { const c = cv(w, h), g = c.getContext('2d'); g.fillStyle = col; g.fillRect(0, 0, w, h); return c; }
 
-  return { cracks, slits, crumb, pastelSwirl, mottle, pancakeLace, spots, fbm, vn, cv, tex, woodFloor, marble, tiles, wall, paint, lumps, speckle, parchment, towel, label, nightSky, blank, hex };
+  return { waffleTex, baconTex, cracks, slits, crumb, pastelSwirl, mottle, pancakeLace, spots, fbm, vn, cv, tex, woodFloor, marble, tiles, wall, paint, lumps, speckle, parchment, towel, label, nightSky, blank, hex };
 })();
