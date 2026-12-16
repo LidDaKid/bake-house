@@ -175,8 +175,47 @@ const TX = (() => {
     return tex(c, true);
   }
 
+  // ---- baked-goods mottle (multiplies the food color) ----
+  let _mot = null;
+  function mottle() {
+    if (_mot) return _mot;
+    const S = 256;
+    const c = pixels(S, S, (x, y) => {
+      const n = fbm(x * .045, y * .045, 4), n2 = fbm(x * .16 + 50, y * .16, 2);
+      const v = 232 + (n - .5) * 70 + (n2 - .5) * 34;
+      return [v + 6, v + 2, v - 2];
+    });
+    const g = c.getContext('2d');
+    for (let i = 0; i < 220; i++) { g.fillStyle = `rgba(255,252,244,${.25 + Math.random() * .45})`; g.beginPath(); g.arc(Math.random() * S, Math.random() * S, .5 + Math.random() * 1.3, 0, 7); g.fill(); }
+    for (let i = 0; i < 40; i++) { g.strokeStyle = `rgba(90,60,40,${.08 + Math.random() * .1})`; g.lineWidth = .8; g.beginPath();
+      let x = Math.random() * S, y = Math.random() * S; g.moveTo(x, y); for (let k = 0; k < 4; k++) { x += (Math.random() - .5) * 22; y += (Math.random() - .5) * 22; g.lineTo(x, y); } g.stroke(); }
+    _mot = tex(c); _mot.wrapS = _mot.wrapT = THREE.RepeatWrapping; return _mot;
+  }
+  let _pan = null;
+  function pancakeLace() {
+    if (_pan) return _pan;
+    const S = 256, c = cv(S, S), g = c.getContext('2d');
+    g.fillStyle = '#fffaf2'; g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 320; i++) {
+      const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * 112, x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r, rad = 3 + Math.random() * 13;
+      const gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, `rgba(120,70,30,${.06 + Math.random() * .14})`); gr.addColorStop(1, 'rgba(120,70,30,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill();
+    }
+    const rim = g.createRadialGradient(128, 128, 96, 128, 128, 128); rim.addColorStop(0, 'rgba(255,250,240,0)'); rim.addColorStop(1, 'rgba(255,250,240,.75)');
+    g.fillStyle = rim; g.fillRect(0, 0, S, S);
+    _pan = tex(c); return _pan;
+  }
+  // mottle + colored bits (sprinkles, berries, chips) for batters
+  function spots(cols, n, w, h, round) {
+    const S = 256, c = cv(S, S), g = c.getContext('2d');
+    g.drawImage(mottle().image, 0, 0);
+    for (let i = 0; i < n; i++) { g.save(); g.translate(Math.random() * S, Math.random() * S); g.rotate(Math.random() * 6.3);
+      g.fillStyle = cols[i % cols.length]; if (round) { g.beginPath(); g.ellipse(0, 0, w * (0.7 + Math.random() * .6), h * (0.7 + Math.random() * .6), 0, 0, 7); g.fill(); } else g.fillRect(-w / 2, -h / 2, w, h); g.restore(); }
+    const t = tex(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+  }
+
   // ---- canvas for cookie decoration top ----
   function blank(w, h, col) { const c = cv(w, h), g = c.getContext('2d'); g.fillStyle = col; g.fillRect(0, 0, w, h); return c; }
 
-  return { fbm, vn, cv, tex, woodFloor, marble, tiles, wall, paint, lumps, speckle, parchment, towel, label, nightSky, blank, hex };
+  return { mottle, pancakeLace, spots, fbm, vn, cv, tex, woodFloor, marble, tiles, wall, paint, lumps, speckle, parchment, towel, label, nightSky, blank, hex };
 })();

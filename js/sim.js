@@ -146,22 +146,33 @@ const SIM = (() => {
     return Object.assign({Ti: ROOM, B: 0, m: 1, overT: 0, maxTi: ROOM, ovenTime: 0, hot: 1, bb: 1, kf: 1}, o);
   }
 
+  const RC = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0);
+  const CHIP_GEO = (() => { const g = new THREE.SphereGeometry(0.0042, 10, 8); g.scale(1, 0.72, 1);
+    const p = g.attributes.position; for (let i = 0; i < p.count; i++) { if (p.getY(i) > 0) { const k = 1 - p.getY(i) / 0.003 * 0.35; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } }
+    g.computeVertexNormals(); return g; })();
   function makeCookie(mass, dough, idx) {
     const vol = mass / 1.15; // cm3
     const r0 = Math.cbrt(vol * 3 / (4 * Math.PI)) / 100; // m
-    const mat = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .78, bumpMap: dough.bump, bumpScale: 0.003, vertexColors: true, map: dough.confetti || null});
-    const m = new THREE.Mesh(cookieGeo(idx), mat); m.castShadow = m.receiveShadow = true;
+    const mat = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .55, bumpMap: dough.bump, bumpScale: 0.003, vertexColors: true, map: dough.confetti || TX.mottle()});
+    const geo = cookieGeo(idx);
+    const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true;
+    const chipMeshes = [];
     if (dough.chips) {
-      const cm = new THREE.MeshStandardMaterial({color: dough.chipColor || 0x2a170c, roughness: .4});
-      const n = Math.round(6 + dough.chips * 8);
+      // real-size chips sitting ON the surface (found by raycasting the cookie shape), counter-scaled so they stay chip-shaped
+      const cm = new THREE.MeshStandardMaterial({color: dough.chipColor || 0x2a170c, roughness: dough.chipColor === 0xf3e9d2 ? .45 : .28});
+      const probe = new THREE.Mesh(geo); probe.updateMatrixWorld();
+      const n = Math.round(7 + dough.chips * 9);
       for (let i = 0; i < n; i++) {
-        const a = Math.random() * Math.PI * 2, e = 0.2 + Math.random() * 1.1;
-        const c = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.3, 8), cm);
-        c.position.set(Math.cos(a) * Math.cos(e) * 1.0, Math.sin(e) * 1.02, Math.sin(a) * Math.cos(e) * 1.0);
-        c.rotation.set(Math.random(), Math.random() * 6, Math.random() * .5); m.add(c);
+        const th = Math.random() * Math.PI * 2, u = Math.sqrt(Math.random()) * 0.82;
+        const x = Math.cos(th) * u, z = Math.sin(th) * u;
+        RC.set(new THREE.Vector3(x, 3, z), DOWN); const hit = RC.intersectObject(probe)[0];
+        const c = new THREE.Mesh(CHIP_GEO, cm);
+        c.userData.local = new THREE.Vector3(x, hit ? hit.point.y : 0.8, z);
+        c.rotation.set((Math.random() - .5) * .5, Math.random() * 6, (Math.random() - .5) * .5);
+        c.castShadow = true; m.add(c); chipMeshes.push(c);
       }
     }
-    return baseItem({kind: 'cookie', mesh: m, mass, r0, base: dough.color.clone(), spread: 0, a: 1, b: 0.85});
+    return baseItem({kind: 'cookie', mesh: m, mass, r0, base: dough.color.clone(), spread: 0, a: 1, b: 0.85, chipMeshes});
   }
 
   function makeCutout(kind, thickMM, dough, torn) {
@@ -174,8 +185,9 @@ const SIM = (() => {
     if (torn) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), z = p.getZ(i), n = TX.fbm(x * 90 + 3, z * 90, 2) - .5; p.setX(i, x * (1 + n * .35)); p.setZ(i, z * (1 + n * .35)); } g.computeVertexNormals(); }
     const capTex = null;
-    const cap = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .8, bumpMap: dough.bump, bumpScale: 0.0015});
-    const side = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .85});
+    const capMap = TX.mottle().clone(); capMap.repeat.set(0.25, 0.25); capMap.needsUpdate = true;
+    const cap = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .8, bumpMap: dough.bump, bumpScale: 0.0015, map: capMap});
+    const side = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .85, map: TX.mottle()});
     const m = new THREE.Mesh(g, [cap, side]); m.castShadow = m.receiveShadow = true;
     return baseItem({kind: 'cutout', shape: kind, mesh: m, thick: thickMM, base: dough.color.clone(), torn, bb: 1, info});
   }
@@ -192,7 +204,7 @@ const SIM = (() => {
       const rx = u.shape === 'round' ? Math.hypot(x, z) / u.size : Math.max(Math.abs(x) / ((u.shape === 'loaf' ? u.w : u.size) / 2), Math.abs(z) / ((u.shape === 'loaf' ? u.d : u.size) / 2));
       prof[i] = Math.max(0, 1 - rx * rx);
     } else prof[i] = -1; }
-    const mat = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: dough.dark ? .35 : .7, bumpMap: dough.bump, bumpScale: 0.002, map: dough.confetti || null});
+    const mat = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: dough.dark ? .35 : .7, bumpMap: dough.bump, bumpScale: 0.002, map: dough.confetti || dough.panSpots || TX.mottle()});
     const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true;
     m.userData.prof = prof; m.userData.y0 = Float32Array.from({length: p.count}, (_, i) => p.getY(i));
     const it = baseItem({kind: 'pan', mesh: m, depth: depthCm, h: depthCm / 100, dome: 0, rise: 0, base: dough.color.clone()});
@@ -233,6 +245,9 @@ const SIM = (() => {
       it.mesh.position.y = it.r0 * b * 0.38;
       it.mesh.material.color.copy(bakedColor(it.base, it.B, dark));
       it.mesh.material.bumpScale = 0.003 + s * 0.004;
+      it.mesh.material.roughness = 0.55 + s * 0.27;
+      if (it.chipMeshes) { const sc = it.mesh.scale, melt = 1 + s * 0.12;
+        for (const c of it.chipMeshes) { c.position.copy(c.userData.local); c.scale.set(melt / sc.x, (2 - melt) / sc.y, melt / sc.z); } }
       if (it.coat === 'powdered') it.mesh.material.color.lerp(COAT_P, 0.55 - s * 0.15);
       else if (it.coat === 'cinsugar') it.mesh.material.color.lerp(COAT_C, 0.3);
       else if (it.coat === 'sugar') { it.mesh.material.color.lerp(COAT_P, 0.14); it.mesh.material.roughness = .45; }
@@ -248,6 +263,7 @@ const SIM = (() => {
       let h = it.h * (1 + it.riseMax * s), dome = it.h * it.domeMax * s;
       if (it.sunk) { h *= 0.82; dome = -it.h * 0.25; }
       setPanShape(it, h, dome);
+      if (it.over) it.mesh.scale.set(1 + 0.18 * s, 1, 1 + 0.18 * s);
       it.mesh.material.color.copy(bakedColor(it.base, it.B, dark));
       if (it.crust) it.crust.color.copy(bakedColor(it.crustBase, it.B * 1.35, false));
     } else if (it.kind === 'loaf') {
@@ -263,6 +279,8 @@ const SIM = (() => {
       m.material[1].color.copy(bakedColor(it.base, it.side[upSide], false));
       m.material[2].color.copy(bakedColor(it.base, it.side[it.down], false));
       m.material[0].color.copy(bakedColor(it.base, Math.max(it.side[0], it.side[1]) * 0.5, false));
+      [[1, upSide], [2, it.down]].forEach(([mi, sd]) => { const want = it.side[sd] > 0.25 ? TX.pancakeLace() : null;
+        if (m.material[mi].map !== want) { m.material[mi].map = want; m.material[mi].needsUpdate = true; } });
       const bubT = it.flips === 0 ? clamp((it.Ti - 120) / 50, 0, 1) : 0;
       const kids = m.userData.bub.children; kids.forEach((c, i) => c.visible = i < bubT * kids.length);
       const puff = 1 + clamp((it.maxTi - 110) / 60, 0, 1) * it.puff;
@@ -280,7 +298,7 @@ const SIM = (() => {
     const p = dg.attributes.position;
     for (let i = 0; i < p.count; i++) { const n = TX.fbm(p.getX(i) * 3, p.getZ(i) * 3, 3); p.setY(i, p.getY(i) * (0.92 + n * .15)); }
     dg.computeVertexNormals();
-    const crust = new THREE.Mesh(dg, new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .6, bumpMap: dough.bump, bumpScale: 0.002}));
+    const crust = new THREE.Mesh(dg, new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .6, bumpMap: dough.bump, bumpScale: 0.002, map: TX.mottle()}));
     crust.scale.set(w / 2 * 1.02, 0.022, d / 2 * 1.05); crust.position.y = 0.03; g.add(crust);
     g.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
     g.userData.crust = crust; g.userData.body = body;
@@ -311,7 +329,7 @@ const SIM = (() => {
         if (Math.abs(med) > 0.14 && same >= Math.ceil(major.length * 0.6)) flourDev = -med; }
       if (flourDev > 0.14) { bad(GROUP_NOTES.flour[0]); pen += Math.min(.35, (flourDev - .1) * .9); }
       if (flourDev < -0.14) { bad(GROUP_NOTES.flour[1]); pen += Math.min(.35, (-flourDev - .1) * .9); }
-      const flavor = {cocoa: 1, spice: 1, chips: 1, vanilla: 1, banana: 1, pb: 1, oats: 1, pumpkin: 1, cornmeal: 1, sprinkles: 1, wchips: 1};
+      const flavor = {cocoa: 1, spice: 1, chips: 1, vanilla: 1, banana: 1, pb: 1, oats: 1, pumpkin: 1, cornmeal: 1, sprinkles: 1, wchips: 1, berries: 1, redcolor: 1};
       const STRUCT_W = {fat: 1, sugar: .9, egg: .8, liquid: 1, leaven: .8, salt: .5, yeast: 1};
       for (const g in GROUP_TOL) {
         const {ta, aa} = ratios[g]; let dev = ratios[g].dev;
@@ -375,7 +393,21 @@ const SIM = (() => {
     if (tq.torn) { bad('Dough stuck to the counter'); tp += Math.min(.15, tq.torn * .04); }
     if (R.coat && !free) { const n = ctx.items.filter(i => i.coat === R.coat).length;
       if (!n) { bad(R.coat === 'powdered' ? 'Forgot to roll them in powdered sugar' : 'Forgot the cinnamon sugar coating'); tp += .07; } }
-    if (R.topping && !tq.topped) { bad(R.topping === 'kiss' ? 'Forgot the chocolate kisses!' : 'Forgot the jam'); tp += .1; }
+    if (R.topping && !tq.topped) { bad(R.topping === 'kiss' ? 'Forgot the chocolate kisses!' : R.topping === 'frost' ? 'Naked cupcakes — forgot the frosting' : 'Forgot the jam'); tp += .1; }
+    if (R.topping === 'frost' && tq.topped) good(tq.sprinkled ? 'Frosted + sprinkled' : 'Frosted');
+    if (tq.overfill) { bad(tq.overfill + ' overflowed — filled too full'); tp += Math.min(.12, tq.overfill * .02); }
+    if (tq.underfill) { bad(tq.underfill + ' tiny ones — not filled enough'); tp += Math.min(.08, tq.underfill * .015); }
+    if (R.after === 'cakepop') { const P = tq.pop || {};
+      if (!P.balls) { bad('Never made the cake pops'); tp += .3; }
+      else {
+        const f = P.frost || 0;
+        if (f < 3) { bad('Not enough frosting — they crumbled'); tp += .12; } else if (f > 6) { bad('Too much frosting — mushy'); tp += .12; } else good('Perfect cake pop texture');
+        if (!P.sticks) { bad('No sticks — those are cake balls'); tp += .05; }
+        if (!P.dipped) { bad('Forgot to dip them'); tp += .1; }
+        if (P.fell) { bad(P.fell + ' fell off the stick — should’ve chilled'); tp += Math.min(.15, P.fell * .03); }
+        else if (P.dipped) good('None fell off the sticks');
+        if (P.sprinkled) good('Sprinkles!');
+      } }
     if (ctx.method === 'cutout' && !tq.chilled) { bad('Didn’t chill the dough — shapes spread'); tp += .08; }
     if (tq.rerolls > 2) { bad('Rerolled the scraps a lot — a bit tough'); tp += .05; }
     if (ctx.method === 'cutout') {

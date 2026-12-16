@@ -26,14 +26,17 @@ const ING = {
   pumpkin:      {name:'Pumpkin',        color:'#d0741c', measure:'pour', gpc:245, rate:20, kind:'fruit'},
   cornmeal:     {name:'Cornmeal',       color:'#efc64e', measure:'pour', gpc:150, rate:40, kind:'grain'},
   banana:       {name:'Bananas',        color:'#e6d08e', measure:'count', each:118, kind:'fruit', unit:'banana'},
+  blueberries:  {name:'Blueberries',    color:'#3c3f8e', measure:'pour', gpc:148, rate:30, kind:'fruit'},
+  red_coloring: {name:'Red Food Coloring', color:'#c8102e', measure:'spoon', gpt:5, kind:'color', liquid:true},
+  vinegar:      {name:'Vinegar',        color:'#f4f1e8', measure:'spoon', gpt:5, kind:'acid', liquid:true},
   sprinkles:    {name:'Sprinkles',      color:'#ff7aa8', measure:'pour', gpc:165, rate:30, kind:'sprinkles'},
   white_chips:  {name:'White Choc Chips', color:'#f3ead6', measure:'pour', gpc:170, rate:34, kind:'addin'},
-  cake_mix:     {name:'Strawberry Cake Mix', color:'#f4a3b8', measure:'count', each:432, kind:'mix', unit:'box', addLabel:'Dump in the box'},
+  cake_mix:     {name:'Strawberry Cake Mix', color:'#f990bd', measure:'count', each:432, kind:'mix', unit:'box', addLabel:'Dump in the box'},
   evap_milk:    {name:'Evaporated Milk', color:'#f3e8d0', measure:'count', each:354, kind:'liquid', liquid:true, unit:'can', addLabel:'Pour in the can'},
   ginger:       {name:'Ginger',         color:'#c49a4f', measure:'spoon', gpt:1.8, kind:'spice'},
 };
 const ING_ORDER = ['flour','sugar','brown_sugar','cocoa','butter','egg','milk','oil','water','molasses','chips',
-  'vanilla','baking_soda','baking_powder','salt','yeast','cinnamon','ginger','banana','peanut_butter','oats','honey','powdered_sugar','cream_of_tartar','pumpkin','cornmeal','sprinkles','white_chips','cake_mix','evap_milk'];
+  'vanilla','baking_soda','baking_powder','salt','yeast','cinnamon','ginger','banana','peanut_butter','oats','honey','powdered_sugar','cream_of_tartar','pumpkin','cornmeal','sprinkles','white_chips','cake_mix','evap_milk','blueberries','red_coloring','vinegar'];
 
 const SPOONS = [
   {id:'1/8', label:'⅛ tsp', tsp:0.125},
@@ -310,6 +313,78 @@ const RECIPES = [
     steps:['Cream soft butter + sugar','Beat in molasses + egg','Mix in flour, soda, spices + salt','Roll into small balls, roll them in sugar',
       'Bake 375°F, 8–10 min — crackly on top, soft inside'],
   },
+  {
+    id:'vcupcakes', cat:'cupcakes', name:'Vanilla Cupcakes', method:'muffin', diff:2,
+    ing:{butter:113, sugar:200, egg:100, vanilla:8.4, flour:188, baking_powder:6, salt:1.5, milk:120},
+    show:{egg:'2 eggs', vanilla:'2 tsp', baking_powder:'1½ tsp', salt:'¼ tsp', butter:'113 g, softened'},
+    butter:'soft', cream:true, topping:'frost', cupGrams:60, dome:0.35,
+    oven:350, minutes:19, target:205, brown:0.8, gluten:28,
+    steps:['Cream soft butter + sugar until fluffy','Beat in eggs one at a time, then vanilla','Mix in flour, baking powder, salt + milk — just until smooth',
+      'Fill liners ⅔ full (about ¼ cup each)','Bake 350°F, 18–20 min, until a toothpick comes out clean','Cool, then pipe on frosting'],
+  },
+  {
+    id:'ccupcakes', cat:'cupcakes', name:'Chocolate Cupcakes', method:'muffin', diff:2,
+    ing:{sugar:200, flour:110, cocoa:28, baking_powder:3, baking_soda:4.1, salt:3, egg:50, milk:120, oil:55, vanilla:4.2, water:118},
+    show:{egg:'1 egg', baking_powder:'¾ tsp', baking_soda:'¾ tsp', salt:'½ tsp', vanilla:'1 tsp', water:'118 g, boiling'},
+    butter:null, cream:false, dark:true, topping:'frost', cupGrams:55, dome:0.3,
+    oven:350, minutes:19, target:205, brown:0.9, gluten:28,
+    steps:['Whisk sugar, flour, cocoa, baking powder, soda + salt','Add egg, milk, oil + vanilla','Stir in boiling water — thin batter is right',
+      'Fill liners ⅔ full','Bake 350°F, 18–20 min','Cool, then pipe on frosting'],
+  },
+  {
+    id:'fcupcakes', cat:'cupcakes', name:'Funfetti Cupcakes', method:'muffin', diff:2,
+    ing:{butter:113, sugar:200, egg:100, vanilla:8.4, flour:188, baking_powder:6, salt:1.5, milk:120, sprinkles:55},
+    show:{egg:'2 eggs', vanilla:'2 tsp', baking_powder:'1½ tsp', salt:'¼ tsp', butter:'113 g, softened'},
+    butter:'soft', cream:true, topping:'frost', cupGrams:60, dome:0.35,
+    oven:350, minutes:19, target:205, brown:0.75, gluten:28,
+    steps:['Cream soft butter + sugar','Beat in eggs, then vanilla','Mix in flour, baking powder, salt + milk','Fold in sprinkles',
+      'Fill liners ⅔ full','Bake 350°F, 18–20 min','Frost + more sprinkles'],
+  },
+  {
+    id:'redvelvet', cat:'cupcakes', name:'Red Velvet Cupcakes', method:'muffin', diff:3,
+    ing:{flour:156, cocoa:5.3, sugar:150, baking_soda:2.75, salt:1.5, oil:110, egg:50, milk:120, vinegar:5, vanilla:4.2, red_coloring:15},
+    show:{baking_soda:'½ tsp', salt:'¼ tsp', egg:'1 egg', vinegar:'1 tsp', vanilla:'1 tsp', red_coloring:'1 tbsp'},
+    butter:null, cream:false, topping:'frost', cupGrams:55, dome:0.3,
+    oven:350, minutes:19, target:205, brown:0.8, gluten:28,
+    steps:['Whisk flour, cocoa, sugar, soda + salt','Add oil, egg, milk, vinegar, vanilla + red food coloring','Mix until smooth + very red',
+      'Fill liners ⅔ full','Bake 350°F, 18–20 min','Frost with cream cheese frosting (white)'],
+  },
+  {
+    id:'blueberry', cat:'cupcakes', name:'Blueberry Muffins', method:'muffin', diff:1,
+    ing:{flour:188, sugar:150, salt:3, baking_powder:8, oil:73, egg:50, milk:80, blueberries:148},
+    show:{salt:'½ tsp', baking_powder:'2 tsp', egg:'1 egg'},
+    butter:null, cream:false, cupGrams:60, dome:0.6, lumpy:true,
+    oven:400, minutes:19, target:205, brown:1.2, gluten:14,
+    steps:['Whisk flour, sugar, salt + baking powder','Add oil, egg + milk — stir just until combined, lumpy is good','Gently fold in blueberries',
+      'Fill liners almost full for big muffin tops','Bake 400°F, 18–20 min, golden on top'],
+  },
+  {
+    id:'ccmuffins', cat:'cupcakes', name:'Chocolate Chip Muffins', method:'muffin', diff:1,
+    ing:{flour:188, sugar:150, salt:3, baking_powder:8, oil:73, egg:50, milk:120, chips:170},
+    show:{salt:'½ tsp', baking_powder:'2 tsp', egg:'1 egg'},
+    butter:null, cream:false, cupGrams:60, dome:0.6, lumpy:true,
+    oven:400, minutes:18, target:205, brown:1.2, gluten:14,
+    steps:['Whisk flour, sugar, salt + baking powder','Add oil, egg + milk — stir just until combined','Fold in chocolate chips',
+      'Fill liners almost full','Bake 400°F, 17–19 min, golden on top'],
+  },
+  {
+    id:'cakepops', cat:'cupcakes', name:'Cake Pops', method:'pan', pan:'round', diff:3, after:'cakepop',
+    ing:{butter:113, sugar:200, egg:100, vanilla:8.4, flour:188, baking_powder:8, salt:3, milk:180},
+    show:{egg:'2 eggs', vanilla:'2 tsp', baking_powder:'2 tsp', salt:'½ tsp', butter:'113 g, softened'},
+    butter:'soft', cream:true,
+    oven:350, minutes:30, target:205, brown:0.9, gluten:28,
+    steps:['Make + bake a vanilla cake (9 in round, 350°F, ~30 min)','Let it cool, then crumble it up','Mix in about ¼ cup frosting (4 tbsp)',
+      'Roll into 1 in balls','Chill 30 min so they don’t fall off the sticks','Insert sticks','Dip in melted candy melts','Sprinkles before the coating sets'],
+  },
+  {
+    id:'poundcake', cat:'cakes', name:'Pound Cake', method:'pan', pan:'loaf', diff:2,
+    ing:{butter:227, sugar:200, egg:200, vanilla:8.4, flour:250, salt:1.5, baking_powder:2},
+    show:{egg:'4 eggs', vanilla:'2 tsp', salt:'¼ tsp', baking_powder:'½ tsp', butter:'227 g, softened'},
+    butter:'soft', cream:true,
+    oven:325, minutes:65, target:205, brown:1.25, gluten:30,
+    steps:['Cream soft butter + sugar until really pale + fluffy (don’t skip!)','Beat in eggs one at a time, then vanilla','Mix in flour, salt + baking powder',
+      'Grease a loaf pan','Pour in batter','Bake 325°F, 60–70 min, until a toothpick comes out clean — a crack on top is normal'],
+  },
 ];
 
 // structural groups used for judging ratios (relative to flour)
@@ -336,10 +411,12 @@ function groupsOf(g){
     sprinkles: v('sprinkles'),
     wchips: v('white_chips'),
     mix: v('cake_mix'),
+    berries: v('blueberries'),
+    redcolor: v('red_coloring'),
   };
 }
 
-const GROUP_TOL = {fat:.13, sugar:.16, egg:.25, liquid:.12, leaven:.35, salt:.45, yeast:.35, cocoa:.25, spice:.5, chips:.5, vanilla:.8, banana:.3, pb:.3, oats:.35, pumpkin:.3, cornmeal:.3, sprinkles:.6, wchips:.5, mix:.2};
+const GROUP_TOL = {fat:.13, sugar:.16, egg:.25, liquid:.12, leaven:.35, salt:.45, yeast:.35, cocoa:.25, spice:.5, chips:.5, vanilla:.8, banana:.3, pb:.3, oats:.35, pumpkin:.3, cornmeal:.3, sprinkles:.6, wchips:.5, mix:.2, berries:.4, redcolor:.6};
 
 // short notes for ratio problems  [too much, too little, missing]
 const GROUP_NOTES = {
@@ -363,6 +440,8 @@ const GROUP_NOTES = {
   sprinkles:['SO many sprinkles (valid)','Needed more sprinkles','Funfetti… with no fetti'],
   wchips:['White chip overload (valid)','Kinda stingy with the chips','Forgot the white chocolate chips'],
   mix:['Too much cake mix','Not enough cake mix','Forgot the cake mix?!'],
+  berries:['Blueberry overload (valid)','Kinda stingy with the berries','Blueberry muffins… no blueberries'],
+  redcolor:['SO red it’s scary','Not very red','Red velvet that isn’t red'],
 };
 
 const METHOD_LABEL = {scoop:'Scooped Cookies', cutout:'Cutout Cookies', pan:'Pan Bake', griddle:'Pancakes', loaf:'Bread Loaf'};
@@ -382,5 +461,5 @@ const ICING = ['#ffffff','#e8679a','#7a1f2e','#d6303a','#2e8b57','#2b1d22','#7fc
 const US_CUPS = [{label:'1 tbsp', c:1/16}, {label:'¼ cup', c:.25}, {label:'⅓ cup', c:1/3}, {label:'½ cup', c:.5}, {label:'1 cup', c:1}];
 const US_BUTTER = [{label:'1 tbsp', c:1/16}, {label:'½ stick', c:.25}, {label:'1 stick', c:.5}];
 
-const CATS = [['all','All'],['xmas','Christmas'],['cookies','Cookies'],['cakes','Cakes + Pies'],['breads','Breads'],['breakfast','Breakfast']];
+const CATS = [['all','All'],['xmas','Christmas'],['cookies','Cookies'],['cakes','Cakes + Pies'],['cupcakes','Cupcakes + Pops'],['breads','Breads'],['breakfast','Breakfast']];
 ['ginger','sugar','shortbread','snowball','crinkle','snicker','blossom','thumbprint','molasses','pumpkinpie'].forEach(id => { const r = RECIPES.find(x => x.id === id); if (r) r.xmas = true; });

@@ -261,7 +261,8 @@ const K = (() => {
       butter: [-1.7, -1.13], egg: [-1.45, -1.12], vanilla: [-1.25, -1.12], baking_soda: [-1.12, -1.12], baking_powder: [-0.99, -1.12],
       salt: [-0.87, -1.12], yeast: [-0.76, -1.1], cinnamon: [-0.66, -1.1], ginger: [-0.56, -1.1],
       // shelves (z -1.53)
-      oats: [-1.78, -1.53], powdered_sugar: [-1.58, -1.53], pumpkin: [-1.4, -1.53], cornmeal: [-1.22, -1.53], cake_mix: [-1.03, -1.53],
+      oats: [-1.8, -1.53], powdered_sugar: [-1.63, -1.53], pumpkin: [-1.48, -1.53], cornmeal: [-1.34, -1.53], cake_mix: [-1.19, -1.53], red_coloring: [-1.065, -1.53], vinegar: [-0.975, -1.53],
+      blueberries: [-0.27, -1.12],
       peanut_butter: [-1.79, -1.53], honey: [-1.63, -1.53], cream_of_tartar: [-1.49, -1.53], sprinkles: [-1.35, -1.53], evap_milk: [-1.2, -1.53], white_chips: [-1.04, -1.53],
     };
     const lab = (text, bg, fg, extra = {}) => std(0xffffff, .65, 0, {map: TX.label(Object.assign({text, bg, fg}, extra))});
@@ -347,8 +348,16 @@ const K = (() => {
       R.ing.sprinkles = bottle('sprinkles', 0.022, 0.07, 0.02, 'SPRINKLES', '#ffffff', '#e8679a', 0xffffff, 0xff7aa8, 0x5ad18a);
       R.ing.evap_milk = can('evap_milk', 0.036, 0.085, 'EVAP\nMILK', '#2c63b8', '#ffffff', 0xb8b4b2, {size: 52});
       R.ing.white_chips = bag('white_chips', 0.09, 0.085, 0.04, 'WHITE\nCHIPS', '#f3ead6', '#7a1f2e', '#ffffff');
-      ['oats', 'powdered_sugar', 'pumpkin', 'cornmeal', 'cake_mix'].forEach(id => R.ing[id].position.y = S1);
+      R.ing.red_coloring = bottle('red_coloring', 0.014, 0.055, 0.007, 'RED', '#ffffff', '#c8102e', 0xffffff, 0xc8102e, 0xc8102e);
+      R.ing.vinegar = bottle('vinegar', 0.02, 0.08, 0.009, 'VINEGAR', '#ffffff', '#555555', 0xffffff, 0xf2efe4, 0xd23e3e);
+      ['oats', 'powdered_sugar', 'pumpkin', 'cornmeal', 'cake_mix', 'red_coloring', 'vinegar'].forEach(id => R.ing[id].position.y = S1);
       ['peanut_butter', 'honey', 'cream_of_tartar', 'sprinkles', 'evap_milk', 'white_chips'].forEach(id => R.ing[id].position.y = S2); }
+    // blueberry carton
+    { const [x, z] = place.blueberries; const g = group(x, TOP, z);
+      box(0.1, 0.045, 0.075, new THREE.MeshPhysicalMaterial({color: 0xffffff, roughness: .1, transparent: true, opacity: .35}), 0, 0.0225, 0, g);
+      const bm = std(0x2e3170, .35);
+      for (let i = 0; i < 18; i++) { const b = mesh(new THREE.SphereGeometry(0.0075, 10, 8), bm, -0.04 + (i % 6) * 0.016, 0.01 + Math.floor(i / 6) * 0.011, -0.025 + ((i * 7) % 4) * 0.016, g); }
+      R.ing.blueberries = g; }
     // bananas
     { const g = group(-0.4, TOP, -1.16); R.bananas = [];
       const bm = std(0xf2d24a, .5), tip = std(0x3a2a14, .7);
@@ -515,7 +524,23 @@ const K = (() => {
       for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2; const f = mesh(new THREE.SphereGeometry(0.008, 8, 6), cm, Math.cos(a) * 0.119, 0.045, Math.sin(a) * 0.119, pie); f.scale.set(1, .7, 1.3); f.rotation.y = -a; }
       pie.userData.crustMat = cm;
       pie.userData.area = Math.PI * 0.092 * 0.092 * 1e4; pie.userData.shape = 'round'; pie.userData.size = 0.092; pie.userData.h = 0.035; }
-    R.pans = {square: sq, round: rd, loaf: lf, pie};
+    // muffin tin (12 cups) with paper liners
+    const mt = group(0.9, TOP, -1.2);
+    { const cups = []; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) cups.push([-0.105 + c * 0.07, -0.07 + r * 0.07]);
+      const sh = new THREE.Shape(); sh.moveTo(-0.15, -0.11); sh.lineTo(0.15, -0.11); sh.lineTo(0.15, 0.11); sh.lineTo(-0.15, 0.11); sh.closePath();
+      cups.forEach(([x, z]) => { const hp = new THREE.Path(); hp.absarc(x, -z, 0.0285, 0, Math.PI * 2, true); sh.holes.push(hp); });
+      const tg = new THREE.ExtrudeGeometry(sh, {depth: 0.004, bevelEnabled: false, curveSegments: 20}); tg.rotateX(-Math.PI / 2);
+      mesh(tg, std(0x4a4648, .4, .7), 0, 0.03, 0, mt);
+      const wall = std(0x4a4648, .4, .7);
+      [[0, -0.11, 0.3, 0.004], [0, 0.11, 0.3, 0.004]].forEach(([x, z, w, d]) => box(w, 0.034, d, wall, x, 0.017, z, mt));
+      [[-0.15, 0], [0.15, 0]].forEach(([x, z]) => box(0.004, 0.034, 0.22, wall, x, 0.017, z, mt));
+      const lg = new THREE.CylinderGeometry(0.0285, 0.022, 0.034, 40, 1, true), lp = lg.attributes.position;
+      for (let i = 0; i < lp.count; i++) { const x = lp.getX(i), z = lp.getZ(i), a = Math.atan2(z, x), k = 1 + 0.045 * Math.cos(a * 24); lp.setX(i, x * k); lp.setZ(i, z * k); }
+      lg.computeVertexNormals();
+      const lm = std(0xf6dfe6, .8, 0, {side: THREE.DoubleSide});
+      cups.forEach(([x, z]) => { mesh(lg, lm, x, 0.019, z, mt); const bt = mesh(new THREE.CircleGeometry(0.022, 24), lm, x, 0.0025, z, mt); bt.rotation.x = -Math.PI / 2; });
+      mt.userData.cups = cups; mt.userData.area = Math.PI * 2.35 * 2.35 * 12; mt.userData.shape = 'muffin'; }
+    R.pans = {square: sq, round: rd, loaf: lf, pie, muffin: mt};
     for (const k in R.pans) { const p = R.pans[k]; p.visible = false; p.userData.home = p.position.clone();
       p.userData.fill = group(0, k === 'pie' ? 0.013 : 0, 0, p); pick(p, 'pan', 'Pan'); }
     { const pc = R.pans.pie.children, cm2 = pc[1].material; pc.forEach((c, i) => { if (i >= 2 && c.isMesh) c.material = cm2; }); R.pans.pie.userData.crustMat = cm2; }
