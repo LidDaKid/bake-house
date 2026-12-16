@@ -588,6 +588,26 @@ const RECIPES = [
     panTemp:350, target:160, brown:1.0, gluten:999,
     steps:['Whisk eggs, milk, sugar, cinnamon, vanilla + salt','Heat the pan to medium, butter it','Dip a bread slice in the custard, put it in the pan','Cook 2–3 min until golden, flip','Cook the other side 2 min'],
   },
+  {
+    id:'cinnamonrolls', cat:'breads', name:'Cinnamon Rolls', method:'rolls', diff:3,
+    ing:{flour:375, milk:240, yeast:7, sugar:50, butter:57, egg:50, salt:3},
+    show:{yeast:'2¼ tsp', milk:'240 g, warm', butter:'57 g, softened', egg:'1 egg', salt:'½ tsp'},
+    butter:'soft', cream:false, topping:'icing',
+    oven:350, minutes:25, target:195, brown:1.1, gluten:999,
+    steps:['Mix flour, warm milk, yeast, sugar, soft butter, egg + salt','Knead 8–10 min until smooth + stretchy','Let it rise 1 hr until doubled',
+      'Roll into a big rectangle, about ¼ in thick','Spread with soft butter + cinnamon sugar','Roll it up tight from the long side','Slice into 9 rolls, put them in an 8 in pan',
+      'Second rise 30 min until puffy','Bake 350°F, 22–28 min, golden','Drizzle with icing'],
+  },
+  {
+    id:'macarons', cat:'cupcakes', name:'French Macarons', method:'macaron', diff:3,
+    ing:{egg_whites:99, sugar:50, cream_of_tartar:0.8, almond_flour:96, powdered_sugar:120},
+    show:{egg_whites:'3 whites, room temp', cream_of_tartar:'¼ tsp'},
+    butter:null, cream:false, topping:'macaron',
+    oven:300, minutes:15, refSize:9, target:200, brown:0.25, gluten:999,
+    steps:['Whip egg whites + cream of tartar until foamy','Slowly add sugar, whip to STIFF glossy peaks (hand mixer)','Fold in almond flour + powdered sugar with the spatula',
+      'Keep folding until the batter flows like lava — not too runny','Pipe small circles on the tray','Bang the tray to pop air bubbles','Rest 30 min until a skin forms (that’s how they get feet)',
+      'Bake 300°F, 14–16 min — don’t let them brown','Fill + sandwich'],
+  },
 ];
 
 // structural groups used for judging ratios (relative to flour)

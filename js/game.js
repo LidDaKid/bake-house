@@ -283,10 +283,14 @@
       h += `<div class="ro"><span class="lbl">Scale</span><b class="lcd">${scaleStr()}</b></div>`;
       if (total() > 0) { h += ro('Mixed', Math.round(S.mix * 100) + '%') + meter(S.mix); }
       if (S.tool) h += ro('Tool', {whisk: 'Whisk', spatula: 'Spatula', mixer: 'Hand mixer'}[S.tool]);
+      if (S.recipe.method === 'macaron' && S.grams.egg_whites) { if (!S.grams.almond_flour) { const w = S.whip || 0; h += ro('Meringue', w < 4 ? 'Foamy' : w < 10 ? 'Soft peaks' : w <= 40 ? 'Stiff peaks' : 'Overwhipped'); }
+        else { const f = S.fold || 0; h += ro('Batter', f < 15 ? 'Stiff + lumpy' : f < 25 ? 'Thick' : f <= 75 ? 'Flows like lava' : 'Runny'); } }
     } else if (S.phase === 'shape') {
       h += ro('Dough left', Math.round(S.doughLeft) + ' g');
       if (S.method === 'cutout') h += ro('Thickness', metric ? S.thick.toFixed(1) + ' mm' : inchStr(S.thick)) + ro('Cut', S.cuts.length) + ro('On tray', S.items.length);
       if (S.method === 'scoop') h += ro('Cookies', S.items.length);
+      if (S.method === 'rolls') { h += ro('Kneaded', fmtClock(S.kneadSec)); if (S.rollStage !== 'knead') h += ro('Rise', S.rise1.toFixed(2) + '×') + ro('Thickness', metric ? S.thick.toFixed(1) + ' mm' : inchStr(S.thick)); }
+      if (S.method === 'macaron') h += ro('Shells', S.items.length);
       if (S.method === 'muffin') h += ro('Cups filled', S.cups.filter(g => g > 0).length + ' / ' + S.cups.length);
       if (S.method === 'pan') h += ro('In pan', Math.round(S.panGrams || 0) + ' g') + ro('Depth', ((S.panDepth || 0)).toFixed(1) + ' cm');
       if (S.method === 'loaf') { h += ro('Kneaded', fmtClock(S.kneadSec)); if (S.loafStage === 'proof') h += ro('Risen', S.proof.toFixed(2) + '×') + meter(S.proof / 3, S.proof > 2.4 ? 'var(--bad)' : S.proof > 1.8 ? 'var(--good)' : null); }
@@ -540,6 +544,8 @@
     }
     if (S.flourIn) S.gluten += amount * (S.tool === 'mixer' ? 1.6 : 1) * clamp(wet, 0.3, 1.5);
     if (S.grams.egg) S.eggStrokes = (S.eggStrokes || 0) + amount * (S.tool === 'mixer' ? 2 : 1);
+    if (S.recipe && S.recipe.method === 'macaron') { if (!S.grams.almond_flour && S.grams.egg_whites) S.whip = (S.whip || 0) + amount * (S.tool === 'mixer' ? 1 : S.tool === 'whisk' ? 0.35 : 0.08);
+      else if (S.grams.almond_flour) S.fold = (S.fold || 0) + amount * (S.tool === 'spatula' ? 1 : S.tool === 'whisk' ? 2.5 : 5); }
     contentsDirty = true;
   }
 
@@ -601,6 +607,13 @@
       if (S.recipe.pan === 'pie') S.pan.children.forEach((c, i) => { if (i >= 1 && c !== S.pan.userData.fill) c.visible = S.recipe.crust !== 'graham' || false; });
       if (S.recipe.pan === 'springform') S.pan.userData.crustMesh.visible = false; S.panGrams = 0; S.panDepth = 0;
       R.bowl.position.set(0.5, R.bowlHome.y + 0.06, -1.25); S.pan.position.set(0.9, TOP, -1.2); goView('work');
+    } else if (m === 'rolls') {
+      R.bowl.visible = false; R.scale.visible = false; R.dough.visible = true; R.dough.position.set(0.28, TOP, -1.2);
+      S.kneadSec = 0; S.rollStage = 'knead'; S.rise1 = 1; S.thick = 25; S.filled = false; S.proof2 = false;
+      updateKneadBall(); goView('work');
+    } else if (m === 'macaron') {
+      R.tray.visible = true; R.bowl.position.set(0.25, R.bowlHome.y, -1.2);
+      S.shellColor = null; S.rested = false; S.banged = false; goView('work');
     } else if (m === 'muffin') {
       S.pan = R.pans[S.recipe.pan || 'muffin']; S.pan.visible = true; S.pan.position.set(0.9, TOP, -1.2);
       S.cups = Array(S.pan.userData.cups.length).fill(0); S.cupItems = []; S.cupScoop = S.recipe.pan === 'ramekins' ? S.recipe.cupGrams : 60; S.tech.greased = true;
@@ -778,6 +791,117 @@
     renderReadouts();
   }
 
+  // ----- cinnamon rolls -----
+  function rollsRise() {
+    const c = S.comp, gl = clamp(S.kneadSec / 60 / 7, 0.3, 1);
+    const tau = 70 * Math.pow(clamp(c.yeast, 0.1, 4), -0.7);
+    S.rise1 = S.grams.yeast ? 1 + 2.3 * gl * (1 - Math.exp(-Math.pow(60 / tau, 1.6))) : 1.05;
+    S.tech.kneadMin = S.kneadSec / 60; S.tech.proof = S.rise1; S.clock += 3600;
+    updateKneadBall();
+    toast(S.rise1 >= 1.8 ? 'Doubled in size!' : S.rise1 >= 1.4 ? 'Rose a little' : 'Barely rose…', 2000);
+    setTimeout(() => {
+      S.rollStage = 'roll'; S.tool = 'pin'; R.doughDisc.visible = false;
+      S.sheet = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .75, bumpMap: TX.lumps(.05), bumpScale: 0.002}));
+      S.sheet.castShadow = S.sheet.receiveShadow = true; R.dough.add(S.sheet); updateSheet(); SFX.thud(); renderAll();
+    }, 900);
+    renderAll();
+  }
+  function sheetDims() { const vol = S.doughLeft / 1.1, area = vol / (S.thick / 10), L = Math.sqrt(area * 1.6), W = area / L; return {L, W, vol}; }
+  function updateSheet() { if (!S.sheet) return; const {L, W} = sheetDims(); S.sheet.scale.set(L / 100, S.thick / 1000, W / 100); S.sheet.position.y = S.thick / 2000 + 0.001; }
+  function spiralTex(filled) {
+    const k = filled ? 'f' : 'p'; spiralTex.c = spiralTex.c || {}; if (spiralTex.c[k]) return spiralTex.c[k];
+    const c = TX.cv(256, 256), g = c.getContext('2d'); g.drawImage(TX.mottle().image, 0, 0);
+    g.strokeStyle = filled ? 'rgba(120,60,20,.85)' : 'rgba(170,140,100,.5)'; g.lineWidth = filled ? 9 : 3; g.lineCap = 'round'; g.beginPath();
+    for (let a = 0; a < Math.PI * 8; a += 0.05) { const r = 6 + a * 4.6, x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r; a ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+    return spiralTex.c[k] = TX.tex(c);
+  }
+  function spreadFilling() {
+    if (S.filled || !S.sheet) return; S.filled = true;
+    S.sheet.material.map = TX.spots(['#8a4a20', '#a0602a', '#6a3a18', '#c98a4a'], 600, 6, 4, true); S.sheet.material.roughness = 0.35; S.sheet.material.needsUpdate = true;
+    SFX.swish(1); renderActions();
+  }
+  function rollUp() {
+    S.rollStage = 'log'; S.tech.rollThick = S.thick; S.tech.filled = S.filled; S.tool = null;
+    const {L, vol} = sheetDims(), r = Math.sqrt(vol / (Math.PI * L)) / 100;
+    S.sheet.visible = false;
+    const cap = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .7, map: spiralTex(S.filled)});
+    const side = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .7, bumpMap: TX.lumps(.05), bumpScale: 0.002});
+    S.log = new THREE.Mesh(new THREE.CylinderGeometry(r, r, Math.min(L / 100, 0.42), 36), [side, cap, cap]);
+    S.log.rotation.z = Math.PI / 2; S.log.position.y = r; S.log.castShadow = true; R.dough.add(S.log);
+    SFX.swish(1); renderAll();
+  }
+  function sliceRolls() {
+    S.rollStage = 'pan'; S.log.visible = false; R.dough.visible = false;
+    S.pan = R.pans.square; S.pan.visible = true; S.pan.position.set(0.85, TOP, -1.2);
+    const each = S.doughLeft / 9, area = Math.PI * 3.1 * 3.1;
+    S.items = [];
+    for (let i = 0; i < 9; i++) {
+      const depth = each / 1.1 / area;
+      const it = SIM.makePanFill({userData: {shape: 'round', size: 0.033, h: 0.04}}, depth, dough);
+      it.mesh.material.map = spiralTex(S.filled); it.mesh.material.needsUpdate = true;
+      it.mesh.position.set(-0.066 + (i % 3) * 0.066, 0.002, -0.066 + Math.floor(i / 3) * 0.066);
+      S.pan.userData.fill.add(it.mesh); it.depth = depth; it.h = depth / 100; S.items.push(it);
+    }
+    SFX.stamp(); renderAll();
+  }
+  function rollsToOven() {
+    S.tech.proof2 = S.proof2;
+    S.items.forEach(it => { prepItem(it); it.kf = 3.1 / Math.max(1, it.depth * (S.proof2 ? 1.25 : 1)); it.riseMax = S.proof2 ? 0.3 : 0.1; it.domeMax = 0.12; });
+    toBake();
+  }
+  function addIcing() {
+    if (S.topped) return; S.topped = true; S.tech.topped = true;
+    const im = new THREE.MeshStandardMaterial({color: '#fbf7ef', roughness: .2});
+    S.items.forEach(it => {
+      const bb = new THREE.Box3().setFromObject(it.mesh), top = new THREE.Vector3((bb.min.x + bb.max.x) / 2, bb.max.y, (bb.min.z + bb.max.z) / 2);
+      const parent = it.mesh.parent; parent.worldToLocal(top);
+      const ic = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), im); ic.scale.set(0.027, 0.005, 0.027); ic.position.copy(top); ic.castShadow = true; parent.add(ic);
+      for (let d = 0; d < 3; d++) { const a = Math.random() * 6.28, dr = new THREE.Mesh(new THREE.SphereGeometry(0.004, 8, 6), im); dr.scale.y = 1.6;
+        dr.position.set(top.x + Math.cos(a) * 0.026, top.y - 0.006, top.z + Math.sin(a) * 0.026); parent.add(dr); }
+    });
+    SFX.batter(); renderAll();
+  }
+  // ----- macarons -----
+  function tintShell(it) {
+    it.base = dough.color.clone().lerp(new THREE.Color(1, 1, 1), 0.3);
+    if (S.shellColor) it.base.multiply(new THREE.Color(S.shellColor));
+    it.mesh.material.color.copy(it.base); it.mesh.userData.foot.material.color.copy(it.base);
+  }
+  function pipeShell(point) {
+    const mass = 9 * (0.95 + Math.random() * 0.1);
+    if (S.doughLeft < mass * 0.6) { toast('Out of batter'); return; }
+    const r0 = 0.0175 * Math.cbrt(mass / 9);
+    let x, z;
+    if (point) { const lp = R.tray.worldToLocal(point.clone()); x = lp.x; z = lp.z; }
+    else { let found = null; for (let rr = 0; rr < 6 && !found; rr++) for (let c = 0; c < 8; c++) { const px = -0.18 + c * 0.052, pz = -0.12 + rr * 0.048; if (!S.items.some(it => Math.hypot(it.mesh.position.x - px, it.mesh.position.z - pz) < (it.r0 + r0) * 1.15)) { found = [px, pz]; break; } }
+      if (!found) { toast('Tray’s full'); return; } [x, z] = found; }
+    x = clamp(x, -0.215 + r0, 0.215 - r0); z = clamp(z, -0.15 + r0, 0.15 - r0);
+    if (S.items.some(it => Math.hypot(it.mesh.position.x - x, it.mesh.position.z - z) < (it.r0 + r0) * 1.1)) { toast('Too close to another one'); return; }
+    S.doughLeft -= mass;
+    const it = SIM.makeMacaron(mass, dough, S.items.length); it.mesh.position.set(x, 0, z);
+    tintShell(it); R.trayItems.add(it.mesh); S.items.push(it); SIM.visual(it, S.comp, false);
+    SFX.plop(); renderReadouts();
+  }
+  function macFlags(it) {
+    const R0 = S.recipe, w = S.whip || 0, f = S.fold || 0;
+    it.target = R0.target; it.ovenRef = R0.oven; it.kf = 1; it.bb = 1;
+    it.feet = S.rested && w >= 10 && w <= 40 && f >= 25 && f <= 75;
+    it.cracked = !S.rested || w < 10;
+    it.flat = f > 75 || w > 40;
+  }
+  function sandwichMacarons() {
+    if (S.topped) return; S.topped = true; S.tech.topped = true;
+    const fm = new THREE.MeshStandardMaterial({color: S.frostColor || '#f6efe2', roughness: .5});
+    for (let i = 0; i + 1 < S.items.length; i += 2) {
+      const a = S.items[i], b = S.items[i + 1];
+      const ah = new THREE.Box3().setFromObject(a.mesh), bh = new THREE.Box3().setFromObject(b.mesh);
+      const aTop = ah.max.y - ah.min.y, bHt = bh.max.y - bh.min.y;
+      const fill = new THREE.Mesh(new THREE.CylinderGeometry(a.r0 * 0.85, a.r0 * 0.85, 0.006, 28), fm); fill.position.set(a.mesh.position.x, aTop + 0.003, a.mesh.position.z); fill.castShadow = true; R.trayItems.add(fill);
+      b.mesh.position.set(a.mesh.position.x, aTop + 0.006 + bHt, a.mesh.position.z); b.mesh.rotation.x = Math.PI;
+    }
+    SFX.plop(); renderAll();
+  }
+
   // ----- muffin tin -----
   const cupR = () => S.pan.userData.cupR || 0.0235;
   const cupArea = () => Math.PI * Math.pow(cupR() * 100, 2);
@@ -804,7 +928,7 @@
 
   // ----- loaf -----
   function updateKneadBall() {
-    const vol = S.doughLeft / 1.1 * 1e-6, rad = Math.cbrt(vol * 3 / (4 * Math.PI));
+    const vol = S.doughLeft / 1.1 * 1e-6 * (S.rise1 || 1), rad = Math.cbrt(vol * 3 / (4 * Math.PI));
     R.doughDisc.visible = true;
     const sq = 1 + Math.sin(kneadPhase) * 0.15;
     R.doughDisc.geometry = R.doughGeo;
@@ -881,6 +1005,20 @@
       add(grp(null, btn('Smooth top', () => { S.smoothed = true; if (S.panItem) S.panItem.mesh.material.bumpScale = 0.0008; toast('Smooth'); })));
       add(grp(null, btn('To the oven', () => { S.tech.greased = S.greased || S.recipe.pan === 'pie' || S.recipe.pan === 'springform'; S.tech.topCrust = !!S.topCrust; S.tech.crustPressed = S.crustPressed; S.tech.waterBath = S.waterBath; S.tech.overbeat = S.recipe.cheesecake && (S.eggStrokes || 0) > 30; S.items = [S.panItem]; prepItem(S.panItem);
         S.panItem.kf = (S.recipe.ing ? refDepth() : 2) / Math.max(0.4, S.panItem.depth); toBake(); }, '', {disabled: !S.panGrams})));
+    } else if (m === 'rolls') {
+      const st = S.rollStage;
+      if (st === 'knead') add(grp(null, btn('Windowpane test', windowpane), btn('Let it rise 1 hr', rollsRise, 'primary')));
+      else if (st === 'roll') { add(grp(null, btn('Rolling pin', () => { S.tool = 'pin'; renderActions(); }, 'on')));
+        add(grp(null, btn(S.filled ? 'Filling spread' : 'Spread butter + cinnamon sugar', spreadFilling, S.filled ? 'on' : '', {disabled: S.thick > 13 || S.filled}), btn('Roll it up', rollUp, 'primary', {disabled: S.thick > 14}))); }
+      else if (st === 'log') add(grp(null, btn('Slice into 9 rolls', sliceRolls, 'primary')));
+      else if (st === 'pan') add(grp(null, btn(S.proof2 ? 'Puffy' : 'Second rise 30 min', () => { if (S.proof2) return; S.proof2 = true; S.clock += 1800;
+        S.items.forEach(it => { it.h *= 1.25; SIM.setPanShape(it, it.h, 0.004); }); toast('Puffy + touching'); renderActions(); }, S.proof2 ? 'on' : ''), btn('To the oven', rollsToOven, 'primary')));
+    } else if (m === 'macaron') {
+      add(grp('Shell color', [['Plain', null], ['Pink', '#f4a6c0'], ['Lavender', '#c9b4f0'], ['Mint', '#b8e6cc'], ['Yellow', '#f6e08a'], ['Blue', '#a8d4f0']]
+        .map(([l, c]) => btn(l, () => { S.shellColor = c; S.items.forEach(tintShell); renderActions(); }, S.shellColor === c ? 'on' : ''))));
+      add(grp(null, btn('Pipe', () => pipeShell(), 'primary'), btn(S.banged ? 'Banged' : 'Bang the tray', () => { S.banged = true; SFX.thud(); setTimeout(() => SFX.thud(), 150); renderActions(); }, S.banged ? 'on' : ''),
+        btn(S.rested ? 'Rested' : 'Rest 30 min', () => { if (S.rested) return; S.rested = true; S.clock += 1800; toast('Skin formed — they feel dry to the touch'); renderActions(); }, S.rested ? 'on' : '')));
+      add(grp(null, btn('To the oven', toBake, '', {disabled: !S.items.length})));
     } else if (m === 'muffin') {
       if (S.recipe.pan === 'ramekins') add(grp('Fill', btn('Full ramekin', () => { S.cupScoop = S.recipe.cupGrams; renderActions(); }, 'on'))); else add(grp('Scoop', btn('2 tbsp', () => { S.cupScoop = 30; renderActions(); }, S.cupScoop === 30 ? 'on' : ''), btn('¼ cup', () => { S.cupScoop = 60; renderActions(); }, S.cupScoop === 60 ? 'on' : '')));
       add(grp(null, btn('Fill next cup', nextCup, 'primary')));
@@ -927,6 +1065,7 @@
   // =====================================================================
   function toBake() {
     S.phase = 'bake'; S.tool = null; if (R.ghost) R.ghost.visible = false;
+    if (S.method === 'macaron') { S.items.forEach(macFlags); S.tech.whip = S.whip || 0; S.tech.fold = S.fold || 0; S.tech.rested = S.rested; S.tech.banged = S.banged; S.tech.shells = S.items.length; }
     if (S.method === 'scoop') {
       // crowding check later during bake
     }
@@ -936,11 +1075,12 @@
     if (S.oven.open !== open) SFX.door(open);
     S.oven.open = open; renderActions();
   }
-  function bakeHolder() { return S.method === 'pan' || S.method === 'loaf' || S.method === 'muffin' ? S.pan : R.tray; }
+  function bakeHolder() { return S.method === 'pan' || S.method === 'loaf' || S.method === 'muffin' || S.method === 'rolls' ? S.pan : R.tray; }
   function loadOven() {
     const o = S.oven, h = bakeHolder();
     if (!o.open) { toast('Open the door first'); return; }
     o.loaded = true; S.loadedTemp = o.temp; SFX.tray();
+    if (S.method === 'macaron') { S.tech.ovenTemp = o.set; if (o.set > 325) S.items.forEach(it => { it.cracked = true; it.feet = false; }); }
     if (o.temp < (o.set || 0) - 40 || !o.set) S.tech.notPreheated = true;
     h.position.set(R.oven.center.x, R.oven.rackY, R.oven.center.z);
     // hot spot: back of the oven runs hotter
@@ -974,7 +1114,10 @@
     if (tp === 'frost') {
       add(grp('Frosting', FROST.map(([l, c]) => btn(l, () => { S.frostColor = c; if (S.swirlMat) S.swirlMat.color.set(c); renderActions(); }, S.frostColor === c ? 'on' : ''))));
       add(grp(null, btn('Pipe frosting', addFrosting, 'primary', {disabled: S.topped}), btn('Sprinkles', addFrostSprinkles, '', {disabled: !S.topped || S.sprinkled}), btn('Taste', finish)));
-    } else if (tp === 'shortcake') add(grp(null, btn('Split + fill with strawberries + cream', addShortcake, 'primary', {disabled: S.topped}), btn('Taste', finish)));
+    } else if (tp === 'icing') add(grp(null, btn('Drizzle icing', addIcing, 'primary', {disabled: S.topped}), btn('Taste', finish)));
+    else if (tp === 'macaron') { add(grp('Filling', FROST.map(([l, c]) => btn(l, () => { S.frostColor = c; renderActions(); }, S.frostColor === c ? 'on' : ''))));
+      add(grp(null, btn('Fill + sandwich', sandwichMacarons, 'primary', {disabled: S.topped}), btn('Taste', finish))); }
+    else if (tp === 'shortcake') add(grp(null, btn('Split + fill with strawberries + cream', addShortcake, 'primary', {disabled: S.topped}), btn('Taste', finish)));
     else if (tp === 'cinsugar') add(grp(null, btn('Dip in butter + cinnamon sugar', addCinSugar, 'primary', {disabled: S.topped}), btn('Taste', finish)));
     else add(grp(null, btn(tp === 'kiss' ? 'Press in kisses' : 'Fill with jam', addTopping, 'primary', {disabled: S.topped}), btn('Taste', finish)));
   }
@@ -1660,6 +1803,7 @@
   function finish() {
     if (S.phase === 'done') return;
     S.phase = 'done'; S.tech.topped = S.topped; S.tech.sprinkled = S.sprinkled;
+    if (S.method === 'macaron') S.tech.feetCount = S.items.filter(i => i.feet && i.maxTi > 150).length;
     if (S.pop) S.tech.pop = {frost: S.pop.frost, balls: S.pop.balls.length, sticks: S.pop.sticks, dipped: S.pop.dipped, fell: S.pop.fell, sprinkled: S.pop.sprinkled, chilled: S.pop.chilled};
     S.tech.thick = S.method === 'cutout' && S.items.length ? S.items.reduce((t, i) => t + i.thick, 0) / S.items.length : S.thick; S.tech.torn = S.torn; S.tech.rerolls = S.rerolls; S.tech.chilled = S.chilled; S.tech.greased = S.tech.greased ?? S.greased;
     const res = S.method === 'meal' ? SIM.judgeMeal({recipe: S.recipe, grams: S.grams, meal: S.meal, thick: sauceThick()})
@@ -1829,7 +1973,7 @@
   function hoverable(id) {
     if (S.phase === 'cook') return id.startsWith('ing:');
     if (S.phase === 'prep') return id.startsWith('ing:') || id.startsWith('tool:') || id === 'scale' || (id === 'bowl' && S.tool);
-    if (S.phase === 'shape') return id === 'tray' && S.method === 'scoop' || id === 'dough' || id === 'pan';
+    if (S.phase === 'shape') return id === 'tray' && (S.method === 'scoop' || S.method === 'macaron') || id === 'dough' || id === 'pan';
     if (S.phase === 'bake') return id === 'ovenDoor' || id === 'skillet';
     return false;
   }
@@ -1864,7 +2008,8 @@
       if (S.method === 'cutout' && id === 'dough') {
         if (S.tool === 'cutter') cutAt(h.point); else { S.tool = 'pin'; rolling = true; renderActions(); }
       }
-      if (S.method === 'loaf' && id === 'dough') rolling = true;
+      if ((S.method === 'loaf' || S.method === 'rolls') && id === 'dough') rolling = true;
+      if (S.method === 'macaron' && id === 'tray') pipeShell(h.point);
       if (S.method === 'muffin' && id === 'pan') { const lp = S.pan.worldToLocal(h.point.clone()); let best = -1, bd = 0.05;
         S.pan.userData.cups.forEach(([x, z], i) => { const d = Math.hypot(lp.x - x, lp.z - z); if (d < bd) { bd = d; best = i; } }); addCup(best); }
     } else if (S.phase === 'bake') {
@@ -1905,6 +2050,11 @@
       if (pr < S.discR + 0.03 && !S.cuts.length) { rollTick(dist / 900); R.pin.rotation.x += dist * 0.02; SFX.rolling(dist > 1); } else SFX.rolling(false);
       if (S.cuts.length && !S.warnRoll) { S.warnRoll = true; toast('Move the cutouts to the tray first'); }
     }
+    if (S.phase === 'shape' && S.method === 'rolls' && rolling && S.rollStage === 'knead') { kneadTick(dist / 260); if (dist > 4) SFX.thud(); }
+    if (S.phase === 'shape' && S.method === 'rolls' && rolling && S.rollStage === 'roll' && S.sheet) {
+      const p = K.rayPlane(e.clientX, e.clientY, TOP + 0.03); if (p) { R.pin.position.set(p.x, TOP + S.thick / 1000 + 0.028, p.z); R.pin.rotation.x += dist * 0.02;
+        const {L, W} = sheetDims(); if (Math.abs(p.x - R.dough.position.x) < L / 200 + 0.03 && Math.abs(p.z - R.dough.position.z) < W / 200 + 0.03 && S.thick > 2) {
+          S.thick = Math.max(2, S.thick - (S.thick - 1.5) * 0.36 * dist / 900); updateSheet(); renderReadouts(); SFX.rolling(dist > 1); } } }
     if (S.phase === 'shape' && S.method === 'loaf' && rolling && S.loafStage === 'knead') { kneadTick(dist / 260); if (dist > 4) SFX.thud(); }
   }
   function toolFollow(p) {

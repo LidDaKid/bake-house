@@ -257,6 +257,19 @@ const SIM = (() => {
       overT: 0, maxTi: ROOM, base: dough.color.clone(), bb: 1, kf: 1, puff: 0, target: 160};
   }
 
+  function makeMacaron(mass, dough, idx) {
+    const r = 0.0175 * Math.cbrt(mass / 9);
+    const g = new THREE.LatheGeometry([[0, 0], [r, 0], [r * 1.02, r * 0.12], [r * 0.93, r * 0.32], [r * 0.62, r * 0.47], [0, r * 0.52]].map(([a, b]) => new THREE.Vector2(a, b)), 40);
+    const mat = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .55, map: TX.mottle()});
+    const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true;
+    const fg = new THREE.TorusGeometry(r * 0.94, r * 0.11, 6, 40), fp = fg.attributes.position;
+    for (let i = 0; i < fp.count; i++) { const x = fp.getX(i), y = fp.getY(i), a = Math.atan2(y, x), k = 1 + 0.06 * Math.sin(a * 23); fp.setX(i, x * k); fp.setY(i, y * k); }
+    fg.computeVertexNormals();
+    const foot = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .9, bumpMap: dough.bump, bumpScale: 0.002}));
+    foot.rotation.x = -Math.PI / 2; foot.position.y = r * 0.04; foot.visible = false; m.add(foot); m.userData.foot = foot;
+    return baseItem({kind: 'macaron', mesh: m, mass, r0: r, base: dough.color.clone()});
+  }
+
   // ---------- visuals per tick ----------
   function visual(it, comp, dark) {
     if (it.kind === 'cookie') {
@@ -295,6 +308,13 @@ const SIM = (() => {
       const spring = 1 + it.springMax * s;
       it.mesh.scale.y = it.proofScale * spring * (it.sunk ? 0.85 : 1);
       it.mesh.userData.crust.material.color.copy(bakedColor(it.base, it.B, false));
+    } else if (it.kind === 'macaron') {
+      const s = clamp((it.maxTi - 120) / 60, 0, 1), foot = it.mesh.userData.foot;
+      const sp = it.flat ? 1 + 0.25 * s : 1;
+      it.mesh.scale.set(sp, (it.flat ? 0.7 : 1) * (1 + (it.feet ? 0.35 * s : 0)), sp);
+      foot.visible = !!it.feet && s > 0.35; foot.scale.set(1, 1, 0.6 + s * 0.6);
+      const c = bakedColor(it.base, it.B, false); it.mesh.material.color.copy(c); foot.material.color.copy(c);
+      if (it.cracked && s > 0.6 && !it.crackApplied) { it.crackApplied = true; it.mesh.material.map = TX.cracks(); it.mesh.material.needsUpdate = true; }
     } else if (it.kind === 'pancake') {
       const m = it.mesh;
       // top (material 1) shows side[1-down] when not flipped; geometry top = +y
@@ -406,7 +426,7 @@ const SIM = (() => {
       else if (tq.creamStrokes < 18) { bad('Could’ve creamed longer'); tp += .05; }
       else good('Creamed butter + sugar');
     }
-    if (ctx.method !== 'loaf') {
+    if (ctx.method !== 'loaf' && ctx.method !== 'rolls') {
       if (R.lumpy) {
         if (tq.finalMix < 0.5) { bad('Pockets of dry flour'); tp += .15; }
         else if (tq.gluten > R.gluten * 1.6) { bad('Overmixed — flat, rubbery pancakes'); tp += .2; }
@@ -425,7 +445,21 @@ const SIM = (() => {
     if (tq.torn) { bad('Dough stuck to the counter'); tp += Math.min(.15, tq.torn * .04); }
     if (R.coat && !free) { const n = ctx.items.filter(i => i.coat === R.coat).length;
       if (!n) { bad(R.coat === 'powdered' ? 'Forgot to roll them in powdered sugar' : 'Forgot the cinnamon sugar coating'); tp += .07; } }
-    if (R.topping && !tq.topped) { bad(R.topping === 'kiss' ? 'Forgot the chocolate kisses!' : R.topping === 'frost' ? 'Naked cupcakes — forgot the frosting' : R.topping === 'jam' ? 'Forgot the jam' : 'Forgot the topping'); tp += .1; }
+    if (R.topping && !tq.topped) { bad(R.topping === 'kiss' ? 'Forgot the chocolate kisses!' : R.topping === 'frost' ? 'Naked cupcakes — forgot the frosting' : R.topping === 'jam' ? 'Forgot the jam' : R.topping === 'icing' ? 'Forgot the icing' : R.topping === 'macaron' ? 'Never filled + sandwiched them' : 'Forgot the topping'); tp += .1; }
+    if (ctx.method === 'rolls') {
+      if (!tq.filled) { bad('Forgot the cinnamon filling!'); tp += .2; } else good('Cinnamon swirl');
+      if (tq.rollThick > 12) { bad('Rolled too thick — doughy middles'); tp += .06; } else if (tq.rollThick < 3.5) { bad('Rolled super thin — they tore'); tp += .06; }
+      if (tq.proof2) good('Second rise — extra fluffy'); else { bad('Skipped the second rise — a bit dense'); tp += .05; }
+    }
+    if (ctx.method === 'macaron') {
+      const w = tq.whip || 0, f = tq.fold || 0;
+      if (w < 10) { bad('Meringue underwhipped — flat shells'); tp += .15; } else if (w > 40) { bad('Overwhipped meringue — lumpy'); tp += .1; } else good('Stiff glossy meringue');
+      if (f < 25) { bad('Batter undermixed — bumpy tops'); tp += .12; } else if (f > 75) { bad('Batter overmixed — they spread flat'); tp += .15; } else good('Perfect macaronage');
+      if (!tq.rested) { bad('Skipped resting — cracked tops'); tp += .12; }
+      if (tq.banged) good('Banged out the air bubbles');
+      if (tq.ovenTemp > 325) { bad('Oven too hot — cracked + browned'); tp += .1; }
+      if (tq.shells && tq.feetCount / tq.shells >= .5) good('They got feet!'); else { bad('No feet :('); tp += .08; }
+    }
     if (R.topCrust && !tq.topCrust) { bad('No top crust — a naked apple pie'); tp += .1; }
     if (R.crust === 'graham' && !tq.crustPressed) { bad('Forgot the graham crust'); tp += .15; }
     if (R.cheesecake) { if (tq.cracked) { bad('Cracked down the middle'); tp += .1; } else good('Smooth, no cracks'); if (tq.waterBath) good('Water bath — creamy'); if (tq.overbeat) { bad('Overbeaten — too much air'); tp += .06; } }
@@ -449,7 +483,7 @@ const SIM = (() => {
       if (tq.thick < 3.5) { bad('Rolled super thin'); tp += .05; }
       else if (tq.thick > 10) { bad('Rolled really thick'); tp += .05; }
     }
-    if (ctx.method === 'loaf') {
+    if (ctx.method === 'loaf' || ctx.method === 'rolls') {
       const k = tq.kneadMin;
       if (k < 4) { bad('Barely kneaded — dense + tight'); tp += .25; }
       else if (k < 7) { bad('Could’ve kneaded longer'); tp += .1; }
@@ -570,5 +604,5 @@ const SIM = (() => {
   }
 
   return {composition, bakedColor, calibrate, update, updatePancake, makeCookie, makeCutout, makePanFill, makePancake, makeLoaf,
-    visual, judge, judgeMeal, makeToast, cutterInfo, setPanShape, ROOM, clamp, lerp};
+    visual, judge, judgeMeal, makeToast, makeMacaron, cutterInfo, setPanShape, ROOM, clamp, lerp};
 })();
