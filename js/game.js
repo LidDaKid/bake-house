@@ -269,6 +269,7 @@
     else if (S.phase === 'topping') toppingActions(add);
     else if (S.phase === 'cakepop') popActions(add);
     else if (S.phase === 'layer') layerActions(add);
+    else if (S.phase === 'ghouse') ghouseActions(add);
     else if (S.phase === 'soak') soakActions(add);
     else if (S.phase === 'decorate') decoActions(add);
   }
@@ -1287,6 +1288,7 @@
     if (S.method === 'choux') S.items.forEach(it => { if (it.maxTi < it.target - 15) it.sunk = true; });
     if (S.recipe.after === 'layer') { S.phase = 'layer'; S.layer = {}; S.frostColor = S.recipe.frosting || FROST[0][1]; renderAll(); }
     else if (S.recipe.after === 'soak') { S.phase = 'soak'; S.soak = {}; renderAll(); }
+    else if (S.recipe.after === 'ghouse') { S.phase = 'ghouse'; S.gh = {}; renderAll(); }
     else if (S.recipe.after === 'cakepop') { S.phase = 'cakepop'; S.pop = {stage: 'crumble', frost: 0, balls: [], chilled: false, fell: 0}; renderAll(); }
     else if (S.recipe.topping) { S.phase = 'topping'; S.frostColor = S.frostColor || FROST[0][1]; renderAll(); } else setTimeout(() => finish(), 1300);
   }
@@ -1675,6 +1677,101 @@
     SFX.sprinkle(); renderAll();
   }
   // ----- layer cakes -----
+
+  // ----- gingerbread house -----
+  function ghouseActions(add) {
+    const H = S.gh, dis = (c) => ({disabled: c});
+    add(grp('Build', btn(H.icing ? 'Royal icing made' : 'Make royal icing', () => { if (H.icing) return; H.icing = true; SFX.batter(); toast('Egg whites + powdered sugar, beaten stiff', 2000); renderActions(); }, H.icing ? 'on' : ''),
+      btn(H.walls ? 'Walls up' : 'Glue the walls', ghWalls, H.walls ? 'on' : '', dis(!H.icing || H.walls)),
+      btn(H.set ? 'Icing set' : 'Let it set 20 min', () => { if (H.set) return; H.set = true; S.clock += 1200; SFX.ding(); toast('Rock solid', 1500); renderActions(); }, H.set ? 'on' : '', dis(!H.walls || H.set)),
+      H.slid && !H.fixed ? btn('Fix the roof', ghFixRoof, 'primary', dis(!H.set)) : btn(H.roof ? 'Roof on' : 'Add the roof', ghRoof, H.roof ? 'on' : '', dis(!H.walls || H.roof || H.slid))));
+    const up = H.roof && (!H.slid || H.fixed);
+    add(grp('Decorate', btn('Snowy roof', ghSnow, H.snow ? 'on' : '', dis(!up || H.snow)), btn('Icicles', ghIcicles, H.icicles ? 'on' : '', dis(!up || H.icicles)),
+      btn('Door + windows', ghDoor, H.door ? 'on' : '', dis(!H.walls || H.door)), btn('Gumdrops', ghGum, H.gum ? 'on' : '', dis(!up || H.gum)),
+      btn('Peppermints', ghMint, H.mint ? 'on' : '', dis(!up || H.mint)), btn('Candy canes', ghCanes, H.canes ? 'on' : '', dis(!H.walls || H.canes)), btn('Snowy yard', ghYard, H.yard ? 'on' : '', dis(!H.walls || H.yard))));
+    add(grp(null, btn('Done', () => { S.tech.ghouse = Object.assign({}, H, {decor: ['snow', 'icicles', 'door', 'gum', 'mint', 'canes', 'yard'].filter(k => H[k]).length, pieces: S.items.length}); delete S.tech.ghouse.g; delete S.tech.ghouse.panels; finish(); }, 'primary', dis(!H.walls))));
+  }
+  const GH = {W: 0.13, D: 0.17, Hw: 0.085, P: 0.06, T: 0.007};
+  function ghBase() { const p = R.tray.getWorldPosition(new THREE.Vector3()); p.y += 0.012; return p; }
+  function ghMat() { const it = S.items[0], cap = Array.isArray(it.mesh.material) ? it.mesh.material[0] : it.mesh.material;
+    return new THREE.MeshStandardMaterial({color: cap.color.clone(), roughness: .8, bumpMap: dough.bump, bumpScale: 0.0015, map: TX.mottle()}); }
+  const ICE = () => new THREE.MeshStandardMaterial({color: '#fbfaf6', roughness: .55});
+  function icingLine(pts, r = 0.0022, closed = false, mat) { const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, closed), Math.max(8, pts.length * 12), r, 6, closed), mat || ICE()); m.castShadow = true; return m; }
+  function ghWalls() {
+    const H = S.gh; if (H.walls) return; H.walls = true;
+    if (S.items.length < 6) { H.few = true; toast('Only ' + S.items.length + ' pieces… it’s gonna be a little lopsided', 2600); }
+    S.items.forEach(i => i.mesh.visible = false); R.trayItems.visible = false;
+    const g = new THREE.Group(), {W, D: Dp, Hw, P, T} = GH, mat = ghMat(); g.position.copy(ghBase()); resultGroup().add(g); H.g = g;
+    const board = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.006, 0.3), new THREE.MeshStandardMaterial({color: '#f4f1ec', roughness: .4})); board.position.y = 0.003; board.receiveShadow = true; g.add(board);
+    const sh = new THREE.Shape(); sh.moveTo(-W / 2, 0); sh.lineTo(W / 2, 0); sh.lineTo(W / 2, Hw); sh.lineTo(0, Hw + P); sh.lineTo(-W / 2, Hw); sh.closePath();
+    const eg = new THREE.ExtrudeGeometry(sh, {depth: T, bevelEnabled: true, bevelThickness: 0.001, bevelSize: 0.001, bevelSegments: 1});
+    [-1, 1].forEach(s => { const e = new THREE.Mesh(eg, mat); e.position.set(0, 0.006, s * Dp / 2 - (s > 0 ? T : 0)); e.castShadow = e.receiveShadow = true; g.add(e); });
+    [-1, 1].forEach(s => { const w = new THREE.Mesh(new THREE.BoxGeometry(T, Hw, Dp - 2 * T), mat); w.position.set(s * (W / 2 - T / 2), 0.006 + Hw / 2, 0); w.castShadow = w.receiveShadow = true; g.add(w); });
+    // icing seams oozing at the corners + along the base
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => g.add(icingLine([new THREE.Vector3(sx * W / 2, 0.008, sz * Dp / 2), new THREE.Vector3(sx * W / 2, 0.006 + Hw / 2, sz * Dp / 2 + sz * 0.0005), new THREE.Vector3(sx * W / 2, 0.004 + Hw, sz * Dp / 2)], 0.0018)));
+    g.add(icingLine([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]) => new THREE.Vector3(sx * (W / 2 + 0.002), 0.008, sz * (Dp / 2 + 0.002))), 0.0022, true));
+    SFX.thud(); renderActions();
+  }
+  function ghRoofPanels(g, slid) {
+    const {W, D: Dp, Hw, P, T} = GH, mat = ghMat(), a = Math.atan2(P, W / 2), L = Math.hypot(W / 2, P) + 0.022, panels = [];
+    [-1, 1].forEach(s => { const pg = new THREE.Group(); pg.position.set(0, 0.006 + Hw + P, 0); pg.rotation.z = -s * a; g.add(pg);
+      const r = new THREE.Mesh(new THREE.BoxGeometry(L, T, Dp + 0.04), mat); r.position.set(s * L / 2, T / 2, 0); r.castShadow = r.receiveShadow = true; pg.add(r);
+      pg.userData.s = s; panels.push(pg); });
+    if (slid) { const pg = panels[1]; pg.rotation.z = -0.25; pg.position.set(0.15, 0.03, 0.02); pg.rotation.x = 0.2; }
+    return panels;
+  }
+  function ghRoof() {
+    const H = S.gh; if (H.roof || H.slid) return;
+    if (!H.set) { H.slid = true; H.panels = ghRoofPanels(H.g, true); SFX.thud(); setTimeout(() => SFX.thud(), 250); toast('The roof slid off! The icing wasn’t set yet', 3000); renderActions(); return; }
+    H.roof = true; H.panels = ghRoofPanels(H.g, false); ghRidge(); SFX.thud(); renderActions();
+  }
+  function ghFixRoof() { const H = S.gh; H.panels.forEach(p => H.g.remove(p)); H.fixed = true; H.roof = true; H.panels = ghRoofPanels(H.g, false); ghRidge(); SFX.thud(); toast('Fixed. Way sturdier now', 1600); renderActions(); }
+  function ghRidge() { const {D: Dp, Hw, P} = GH, y = 0.006 + Hw + P + GH.T; S.gh.g.add(icingLine([new THREE.Vector3(0, y, -Dp / 2 - 0.02), new THREE.Vector3(0, y + 0.001, 0), new THREE.Vector3(0, y, Dp / 2 + 0.02)], 0.0028)); }
+  function eaves(fn) { const {W, D: Dp, Hw, P} = GH, a = Math.atan2(P, W / 2), L = Math.hypot(W / 2, P) + 0.022;
+    [-1, 1].forEach(s => { const x = s * Math.cos(a) * L, y = 0.006 + Hw + P - Math.sin(a) * L; fn(s, x, y, Dp + 0.04); }); }
+  function ghSnow() { const H = S.gh; H.snow = true; const m = new THREE.MeshStandardMaterial({color: '#ffffff', roughness: .9, bumpMap: TX.lumps(.2), bumpScale: 0.002});
+    H.panels.forEach(pg => { const s = pg.userData.s, L = Math.hypot(GH.W / 2, GH.P) + 0.022, geo = new THREE.BoxGeometry(L * 0.96, 0.004, GH.D + 0.036, 12, 1, 12), p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) p.setY(i, p.getY(i) + TX.fbm(p.getX(i) * 60, p.getZ(i) * 60, 2) * 0.004); geo.computeVertexNormals();
+      const sn = new THREE.Mesh(geo, m); sn.position.set(s * L / 2, GH.T + 0.002, 0); sn.castShadow = true; pg.add(sn); });
+    SFX.sprinkle(); renderActions(); }
+  function ghIcicles() { const H = S.gh; H.icicles = true; const m = new THREE.MeshPhysicalMaterial({color: '#f4fbff', roughness: .15, clearcoat: 1});
+    eaves((s, x, y, len) => { for (let i = 0; i < 18; i++) { const h = 0.006 + Math.random() * 0.012, c = new THREE.Mesh(new THREE.ConeGeometry(0.0022, h, 6), m); c.rotation.x = Math.PI; c.position.set(x, y - h / 2 - 0.001, -len / 2 + 0.006 + i * (len - 0.012) / 17); H.g.add(c); } });
+    SFX.click(); renderActions(); }
+  function ghDoor() { const H = S.gh, {W, D: Dp, Hw} = GH; H.door = true; const z = Dp / 2 + 0.003, g = H.g;
+    g.add(icingLine([new THREE.Vector3(-0.016, 0.008, z), new THREE.Vector3(-0.016, 0.042, z), new THREE.Vector3(0, 0.052, z), new THREE.Vector3(0.016, 0.042, z), new THREE.Vector3(0.016, 0.008, z)], 0.0016));
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.0025, 10, 8), new THREE.MeshStandardMaterial({color: '#d4a838', metalness: .8, roughness: .3})); knob.position.set(0.01, 0.028, z); g.add(knob);
+    const win = (x, y, zz, rotY) => { const w = new THREE.Group(); w.position.set(x, y, zz); w.rotation.y = rotY; g.add(w);
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.026, 0.024), new THREE.MeshStandardMaterial({color: '#ffd780', emissive: '#ffb040', emissiveIntensity: .8})); w.add(glass);
+      const r = 0.0014; [[[-0.013, -0.012], [0.013, -0.012], [0.013, 0.012], [-0.013, 0.012]]].forEach(q => w.add(icingLine(q.map(([a, b]) => new THREE.Vector3(a, b, 0.001)), r, true)));
+      w.add(icingLine([new THREE.Vector3(0, -0.012, 0.001), new THREE.Vector3(0, 0.012, 0.001)], r)); w.add(icingLine([new THREE.Vector3(-0.013, 0, 0.001), new THREE.Vector3(0.013, 0, 0.001)], r)); };
+    [-1, 1].forEach(s => { win(s * (W / 2 + 0.0015), 0.05, -0.04, s * Math.PI / 2); win(s * (W / 2 + 0.0015), 0.05, 0.04, s * Math.PI / 2); });
+    win(0, Hw + 0.02, z, 0);
+    SFX.click(); renderActions(); }
+  function ghGum() { const H = S.gh; H.gum = true; const cols = ['#d8262e', '#2e9a3e', '#f2c41a', '#e8478a', '#8a4ad0', '#f08a30'], geo = new THREE.CylinderGeometry(0.0035, 0.0058, 0.008, 12, 2), p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) if (p.getY(i) > 0.003) { p.setX(i, p.getX(i) * 0.8); p.setZ(i, p.getZ(i) * 0.8); } geo.computeVertexNormals();
+    const put = (x, y, z, k) => { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({color: cols[k % cols.length], roughness: .95, bumpMap: TX.lumps(.6), bumpScale: 0.0008})); m.position.set(x, y + 0.004, z); m.castShadow = true; H.g.add(m); };
+    const {W, D: Dp, Hw, P} = GH; for (let i = 0; i < 9; i++) put(0, 0.006 + Hw + P + GH.T + 0.002, -Dp / 2 + i * Dp / 8, i);
+    let k = 3; [-1, 1].forEach(sz => { for (let i = 0; i < 6; i++) put(-W / 2 + 0.008 + i * (W - 0.016) / 5, 0.006, sz * (Dp / 2 + 0.01), k++); });
+    SFX.plop(); renderActions(); }
+  function ghMint() { const H = S.gh; H.mint = true;
+    const c = TX.cv(64, 64), x = c.getContext('2d'); x.fillStyle = '#fff'; x.beginPath(); x.arc(32, 32, 31, 0, 7); x.fill(); x.fillStyle = '#d8262e';
+    for (let i = 0; i < 8; i++) { x.beginPath(); x.moveTo(32, 32); x.arc(32, 32, 31, i * Math.PI / 4, i * Math.PI / 4 + 0.32); x.fill(); }
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; const m = new THREE.MeshPhysicalMaterial({map: t, roughness: .2, clearcoat: 1}), geo = new THREE.CylinderGeometry(0.0065, 0.0065, 0.003, 20);
+    H.panels.forEach(pg => { const s = pg.userData.s, L = Math.hypot(GH.W / 2, GH.P) + 0.022; for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) { const d = new THREE.Mesh(geo, m); d.position.set(s * L * (0.3 + r * 0.38), GH.T + (H.snow ? 0.007 : 0.002), -GH.D / 2 + 0.025 + i * (GH.D - 0.05) / 3 + r * 0.012); d.castShadow = true; pg.add(d); } });
+    SFX.click(); renderActions(); }
+  function ghCanes() { const H = S.gh; H.canes = true;
+    const c = TX.cv(16, 128), x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 16, 128); x.fillStyle = '#d8262e'; for (let i = 0; i < 10; i++) { x.save(); x.translate(0, i * 13); x.transform(1, 0.6, 0, 1, 0, 0); x.fillRect(-20, 0, 60, 5); x.restore(); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 3); t.encoding = THREE.sRGBEncoding; const m = new THREE.MeshStandardMaterial({map: t, roughness: .3});
+    const pts = []; for (let i = 0; i <= 8; i++) pts.push(new THREE.Vector3(0, i * 0.008, 0)); for (let i = 1; i <= 10; i++) { const a = i / 10 * Math.PI; pts.push(new THREE.Vector3(-0.008 + Math.cos(a) * 0.008, 0.064 + Math.sin(a) * 0.008, 0)); }
+    const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.0025, 8, false);
+    const {W, D: Dp} = GH; [-1, 1].forEach(s => { const cn = new THREE.Mesh(geo, m); cn.position.set(s * (W / 2 + 0.008), 0.006, Dp / 2 + 0.008); cn.rotation.y = s > 0 ? Math.PI : 0; cn.castShadow = true; H.g.add(cn); });
+    SFX.click(); renderActions(); }
+  function ghYard() { const H = S.gh; H.yard = true; const m = new THREE.MeshStandardMaterial({color: '#ffffff', roughness: .95, bumpMap: TX.lumps(.15), bumpScale: 0.003});
+    for (let i = 0; i < 14; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.012 + Math.random() * 0.01, 12, 8), m); b.scale.y = 0.3; const a = Math.random() * 6.28, r = 0.1 + Math.random() * 0.03;
+      b.position.set(Math.cos(a) * r * 0.9, 0.006, Math.sin(a) * r * 1.05); H.g.add(b); }
+    // two little trees
+    const tm = new THREE.MeshStandardMaterial({color: '#1d5234', roughness: .9}); [[-0.1, 0.11], [0.1, -0.11]].forEach(([x, z]) => { for (let k = 0; k < 3; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.018 - k * 0.004, 0.025, 12), tm); c.position.set(x, 0.018 + k * 0.012, z); c.castShadow = true; H.g.add(c); } });
+    SFX.sprinkle(); renderActions(); }
   function layerActions(add) {
     const L = S.layer, R0 = S.recipe;
     add(grp(null, btn(L.split ? 'Split' : 'Split into 2 layers', layerSplit, L.split ? 'on' : ''), btn(L.stacked ? 'Stacked' : 'Fill + stack', layerStack, L.stacked ? 'on' : '', {disabled: !L.split})));
@@ -2320,7 +2417,7 @@
       ['Overmixed', 'Once the flour is in, use the spatula and stop as soon as Batter says Just combined'], ['A little overmixed', 'Stop right when Batter says Just combined'],
       ['Crunchy… that’s eggshell', 'Hit Fish out shell after cracking'], ['Stuck to the pan', 'Grease the pan before the batter goes in'],
       ['Oven wasn’t preheated', 'Wait for the oven to beep before loading'], ['Cookies spread into each other', 'Space the dough balls farther apart'],
-      ['Overbeaten', 'Mix gently once the eggs are in, the spatula is safest'], ['Cracked down the middle', 'Use the water bath + don’t overbake'],
+      ['Overbeaten', 'Mix gently once the eggs are in, the spatula is safest'], ['Roof slid off', 'Hit Let it set before the roof goes on'], ['Not enough pieces', 'Cut at least 6: 2 ends, 2 walls, 2 roof'], ['Cracked down the middle', 'Use the water bath + don’t overbake'],
     ];
     const tipFor = t => { const m = TIPS.find(([k]) => t.startsWith(k)); return m ? `<small class="tip">${m[1]}</small>` : ''; };
     $('resNotes').innerHTML = notes.map(n => `<li class="${n.good ? 'good' : 'bad'}">${n.t}${n.good ? '' : tipFor(n.t)}</li>`).join('');

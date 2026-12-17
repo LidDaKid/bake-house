@@ -620,6 +620,10 @@ const SIM = (() => {
     }
     if (R.topCrust && !tq.topCrust) { bad('No top crust — a naked apple pie'); tp += .1; }
     if (R.crust === 'graham' && !tq.crustPressed) { bad('Forgot the graham crust'); tp += .15; }
+    if (R.after === 'ghouse') { const h = tq.ghouse || {};
+      if (!h.roof) { bad('No roof on the house!'); tp += .2; } else if (h.slid && !h.fixed) { bad('Roof slid off — let the icing set first'); tp += .15; } else if (h.slid) { bad('Roof slid off once — let the icing set first'); tp += .04; } else good('Sturdy house, roof stayed put');
+      if (h.few) { bad('Not enough pieces — lopsided house'); tp += .08; }
+      if ((h.decor || 0) >= 5) good('Totally decked out'); else if ((h.decor || 0) >= 2) good('Cute decorations'); else { bad('Pretty plain house'); tp += .05; } }
     if (R.cheesecake) { if (tq.cracked) { bad('Cracked down the middle'); tp += .1; } else good('Smooth, no cracks'); if (tq.waterBath) good('Water bath — creamy'); if (tq.overbeat) { bad('Overbeaten — too much air'); tp += .06; } }
     if (R.topping === 'frost' && tq.topped) good(tq.sprinkled ? 'Frosted + sprinkled' : 'Frosted');
     if (tq.overfill) { bad(tq.overfill + ' overflowed — filled too full'); tp += Math.min(.12, tq.overfill * .02); }
