@@ -161,6 +161,51 @@ const SIM = (() => {
     if (kind === 'gift_tag') return fromPts([[-3.4, -2.4], [2.0, -2.4], [3.6, 0], [2.0, 2.4], [-3.4, 2.4]]);
     if (kind === 'butterfly') return polar(a => 1.6 + 2.6 * Math.pow(Math.abs(Math.sin(a * 2 + Math.PI / 2 * 0)), 0.9) * (Math.abs(Math.cos(a)) * 0.8 + 0.2) + 0.4);
     if (kind === 'cat') return mirror([[0, 2.2], [1.0, 2.4], [2.2, 4.0], [2.6, 1.8], [3.0, 0.2], [2.6, -1.8], [1.6, -3.4], [0, -3.8]], true);
+    const arcBand = (R1, R2, a0, a1, cy) => { const p = []; for (let i = 0; i <= 48; i++) { const a = a0 + (a1 - a0) * i / 48; p.push([Math.cos(a) * R1, cy + Math.sin(a) * R1]); } for (let i = 48; i >= 0; i--) { const a = a0 + (a1 - a0) * i / 48; p.push([Math.cos(a) * R2, cy + Math.sin(a) * R2]); } return fromPts(p); };
+    if (kind === 'turkey') { const p = []; for (let i = 0; i < 160; i++) { const a = i / 160 * Math.PI * 2, top = Math.sin(a) > -0.15, r = top ? 3.3 + 0.7 * Math.pow(Math.abs(Math.cos(a * 4.5)), 0.6) : 2.3; p.push([Math.cos(a) * r, Math.sin(a) * r - 0.3]); } return fromPts(p); }
+    if (kind === 'leaf') { const p = polar(a => { const x = a - Math.PI / 2; return 2.4 + 1.7 * Math.pow(Math.abs(Math.cos(2.5 * x)), 2.2) + 0.35 * Math.pow(Math.abs(Math.cos(12.5 * x)), 4); }); return p; }
+    if (kind === 'acorn') return mirror([[0, 4.4], [0.45, 4.4], [0.5, 3.6], [2.2, 3.2], [3.2, 2.2], [3.2, 1.3], [2.6, 1.0], [2.5, -1.0], [1.7, -2.8], [0, -4.2]], true);
+    if (kind === 'pieslice') { const p = [[0, -4.2]]; for (let i = 0; i <= 30; i++) { const a = 1.18 + (Math.PI - 2.36) * i / 30, r = 7.6 + 0.25 * Math.abs(Math.sin(i * 0.9)); p.push([Math.cos(a) * r, -4.2 + Math.sin(a) * r]); } return fromPts(p); }
+    if (kind === 'pilgrimhat') return fromPts([[-4.2, -2.6], [4.2, -2.6], [4.2, -1.6], [2.4, -1.5], [2.0, 3.4], [-2.0, 3.4], [-2.4, -1.5], [-4.2, -1.6]]);
+    if (kind === 'corn') return mirror([[0, 4.4], [1.3, 3.8], [1.8, 1.5], [1.8, -1.5], [2.8, -2.0], [2.4, -3.6], [1.0, -3.0], [0, -4.2]], true);
+    if (kind === 'egg') return mirror([[0, 4.3], [1.8, 3.6], [2.9, 1.4], [3.1, -1.0], [2.5, -3.0], [1.3, -3.9], [0, -4.1]], true);
+    if (kind === 'bunny') return mirror([[0, 1.7], [0.45, 2.2], [0.6, 4.1], [1.2, 4.6], [1.8, 4.0], [1.7, 2.0], [2.6, 0.8], [2.7, -0.8], [2.0, -2.4], [0.9, -2.9], [0, -3.0]], true);
+    if (kind === 'chick') { const p = []; for (let i = 0; i < 120; i++) { const a = i / 120 * Math.PI * 2; let x = Math.cos(a) * 3.0, y = Math.sin(a) * 3.3 - 0.6; if (y > 1.6) { x *= 0.8; y = 1.6 + (y - 1.6) * 1.5; } p.push([x, y]); if (i === 14) p.push([3.6, 1.6], [2.4, 1.1]); } return fromPts(p); }
+    if (kind === 'carrot') return mirror([[0, 4.6], [0.6, 2.8], [1.8, 4.2], [1.2, 2.0], [1.6, 1.6], [0.4, -4.0], [0, -4.4]], true);
+    if (kind === 'tulip') return mirror([[0, 2.6], [0.6, 3.6], [1.4, 2.8], [2.2, 4.0], [2.3, 1.6], [1.6, 0], [0.5, -0.3], [0.5, -4.2], [0, -4.3]], true);
+    if (kind === 'flag') { const p = [], w = x => 0.45 * Math.sin(x * 0.9); for (let i = 0; i <= 30; i++) { const x = -3.8 + 7.6 * i / 30; p.push([x, -2.4 + w(x)]); } for (let i = 30; i >= 0; i--) { const x = -3.8 + 7.6 * i / 30; p.push([x, 2.4 + w(x)]); } return fromPts(p); }
+    if (kind === 'firework') return polar(a => 2.0 + 2.3 * Math.pow(Math.abs(Math.cos(a * 6)), 6));
+    if (kind === 'rocketpop') return mirror([[0, 4.4], [0.9, 4.0], [1.2, 3.2], [1.6, 3.0], [1.6, 1.2], [2.1, 1.0], [2.1, -1.6], [0.45, -1.6], [0.45, -4.2], [0, -4.2]]);
+    if (kind === 'tophat') return fromPts([[-4, -2.8], [4, -2.8], [4, -1.9], [2.4, -1.8], [2.8, 3.6], [-2.8, 3.6], [-2.4, -1.8], [-4, -1.9]]);
+    if (kind === 'icecream') return mirror([[0, 4.3], [1.6, 4.0], [2.6, 2.8], [2.7, 1.6], [2.2, 1.0], [0.2, -4.3], [0, -4.4]], true);
+    if (kind === 'lips') return mirror([[0, 1.0], [1.0, 1.8], [2.4, 1.4], [4.0, 0], [2.4, -1.6], [0, -2.0]], true);
+    if (kind === 'envelope') return fromPts([[-3.8, -2.6], [3.8, -2.6], [3.8, 2.6], [-3.8, 2.6]]);
+    if (kind === 'doily') return polar(a => 3.6 + 0.45 * Math.pow(Math.abs(Math.cos(a * 8)), 0.5));
+    if (kind === 'cupcake') return mirror([[0, 4.4], [0.6, 4.2], [1.0, 3.6], [1.8, 3.4], [2.3, 2.6], [3.0, 2.2], [3.3, 1.2], [2.8, 0.7], [2.3, -3.8], [0, -3.8]], true);
+    if (kind === 'shamrock') return polar(a => 1.1 + 3.1 * Math.pow(Math.abs(Math.cos(1.5 * (a - Math.PI / 2))), 0.8) - 0.5 * Math.pow(Math.abs(Math.cos(3 * (a - Math.PI / 2) + Math.PI / 2)), 30));
+    if (kind === 'rainbow') return arcBand(4.2, 1.9, 0, Math.PI, -1.6);
+    if (kind === 'horseshoe') return arcBand(3.7, 1.9, -0.95, Math.PI + 0.95, 0.4);
+    if (kind === 'balloon') return mirror([[0, 4.3], [1.8, 3.9], [2.9, 2.2], [2.8, 0.2], [1.6, -1.8], [0.4, -2.6], [0.8, -3.2], [0.3, -3.2], [0.3, -4.4], [0, -4.4]], true);
+    if (kind === 'partyhat') return fromPts([[-2.8, -3.6], [2.8, -3.6], [0.6, 3.0], [1.0, 3.4], [0.8, 4.2], [0, 4.5], [-0.8, 4.2], [-1.0, 3.4], [-0.6, 3.0]]);
+    if (kind === 'bdaycake') return fromPts([[-3.6, -3.6], [3.6, -3.6], [3.6, 0], [2.4, 0], [2.4, 2.4], [0.3, 2.4], [0.3, 3.4], [0.5, 3.9], [0, 4.6], [-0.5, 3.9], [-0.3, 3.4], [-0.3, 2.4], [-2.4, 2.4], [-2.4, 0], [-3.6, 0]]);
+    if (kind === 'glass') return mirror([[0, 4.4], [1.8, 4.4], [1.9, 2.6], [1.5, 0.6], [0.4, 0], [0.4, -3.2], [1.9, -3.6], [1.9, -4.0], [0, -4.0]]);
+    if (kind === 'clock') return mirror([[0, 4.4], [0.6, 4.4], [0.6, 3.7], [2.4, 3.0], [3.4, 1.4], [3.5, -0.4], [2.8, -2.2], [3.3, -3.6], [2.2, -3.0], [0, -3.6]], true);
+    if (kind === 'dreidel') return fromPts([[0, -4.4], [2.6, -1.2], [2.6, 2.4], [0.45, 2.4], [0.45, 4.4], [-0.45, 4.4], [-0.45, 2.4], [-2.6, 2.4], [-2.6, -1.2]]);
+    if (kind === 'star6') { for (let i = 0; i < 12; i++) { const a = Math.PI / 2 + i * Math.PI / 6, r = i % 2 ? 2.5 : 4.3; i ? s.lineTo(Math.cos(a) * r, Math.sin(a) * r) : s.moveTo(Math.cos(a) * r, Math.sin(a) * r); } s.closePath(); return s; }
+    if (kind === 'mug') return fromPts([[-2.8, -3.4], [1.8, -3.4], [2.0, -1.6], [3.6, -1.2], [4.0, 0.4], [3.4, 1.8], [2.2, 1.6], [2.2, 2.8], [-2.8, 2.8]], true);
+    if (kind === 'pumpkin') { const p = []; let st = false; for (let i = 0; i < 160; i++) { const a = i / 160 * Math.PI * 2, r = 3.0 + 0.45 * Math.pow(Math.abs(Math.sin((a - Math.PI / 2) * 3)), 0.5), x = Math.cos(a) * r * 1.22, y = Math.sin(a) * r * 0.92 - 0.5;
+      if (y > 0 && Math.abs(x) < 0.6) { if (!st) { st = true; p.push([0.6, 2.4], [0.75, 3.7], [0.3, 4.4], [-0.1, 4.2], [-0.55, 3.8], [-0.6, 2.4]); } continue; } p.push([x, y]); } return fromPts(p); }
+    if (kind === 'ghost') return mirror([[0, 4.2], [1.6, 3.8], [2.5, 2.6], [2.8, 0.8], [3.8, 0.6], [3.3, -0.4], [2.9, -0.6], [3.3, -2.6], [3.6, -3.9], [2.6, -3.3], [1.8, -4.0], [0.9, -3.3], [0, -3.9]], true);
+    if (kind === 'witchhat') return fromPts([[-3.6, -3.3], [3.6, -3.3], [4.4, -2.6], [1.9, -1.7], [1.2, 1.2], [1.7, 2.9], [2.8, 4.1], [0.6, 3.4], [-0.5, 1.7], [-1.9, -1.7], [-4.4, -2.6]], true);
+    if (kind === 'skull') return mirror([[0, 3.9], [1.9, 3.6], [3.1, 2.2], [3.3, 0.4], [2.7, -0.9], [1.9, -1.4], [1.8, -2.9], [1.0, -3.5], [0, -3.6]], true);
+    if (kind === 'cauldron') return mirror([[0, 3.0], [0.7, 3.4], [1.3, 2.7], [2.0, 3.1], [2.6, 2.3], [3.3, 2.5], [3.7, 1.9], [3.2, 1.4], [3.6, -0.6], [2.9, -2.4], [2.6, -2.8], [2.8, -3.8], [1.8, -3.6], [1.3, -3.1], [0, -3.2]], true);
+    if (kind === 'candycorn') return fromPts([[0, 4.3], [1.3, 2.8], [2.6, -1.4], [3.0, -3.1], [1.9, -3.9], [-1.9, -3.9], [-3.0, -3.1], [-2.6, -1.4], [-1.3, 2.8]], true);
+    if (kind === 'tombstone') { const p = [[-2.9, -3.9], [2.9, -3.9], [2.9, 1.0]]; for (let i = 1; i < 40; i++) { const a = i / 40 * Math.PI; p.push([Math.cos(a) * 2.9, 1.0 + Math.sin(a) * 2.9]); } p.push([-2.9, 1.0]); return fromPts(p); }
+    if (kind === 'spiderweb') return polar(a => 4.0 - 0.75 * Math.pow(Math.abs(Math.sin(a * 4)), 0.7));
+    if (kind === 'coffin') return fromPts([[-1.5, -4.3], [1.5, -4.3], [2.7, 1.9], [1.6, 4.3], [-1.6, 4.3], [-2.7, 1.9]]);
+    if (kind === 'monster') return mirror([[0, 3.6], [0.8, 4.1], [1.6, 3.6], [2.6, 3.9], [2.7, 2.6], [2.5, 0.6], [3.7, 0.6], [3.7, -0.6], [2.5, -0.6], [2.4, -3.3], [1.4, -3.9], [0, -3.9]]);
+    if (kind === 'spider') return polar(a => 1.9 + 2.3 * Math.pow(Math.abs(Math.cos((a + Math.PI / 8) * 4)), 9) * (Math.abs(Math.sin(a)) > 0.25 ? 1 : 0.2));
+    if (kind === 'broom') return fromPts([[-0.35, 4.5], [0.35, 4.5], [0.35, -0.6], [1.4, -1.0], [2.6, -4.3], [0.9, -3.7], [0, -4.4], [-0.9, -3.7], [-2.6, -4.3], [-1.4, -1.0], [-0.35, -0.6]]);
     if (kind === 'bat') return mirror([[0, 2.2], [0.4, 2.9], [0.8, 1.9], [2.2, 2.4], [4.2, 2.6], [3.6, 0.6], [2.8, 0.9], [2.4, -0.4], [1.4, 0.1], [0.6, -1.6], [0, -2.2]]);
     let half;
     if (kind === 'tree') half = [[0, 4.6], [1.5, 2.4], [0.9, 2.4], [2.4, 0.2], [1.4, 0.2], [3.1, -2.2], [0.7, -2.2], [0.7, -3.6]];
