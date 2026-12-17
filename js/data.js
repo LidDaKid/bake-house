@@ -1332,6 +1332,103 @@ const RECIPES = [
     ing:{butter:42, marshmallows:300, rice_cereal:168, sprinkles:30}, show:{butter:'3 tbsp', marshmallows:'6 cups (1 bag)', rice_cereal:'6 cups', sprinkles:'¼ cup red + green'},
     steps:['Pot on LOW: melt butter','Marshmallows, stir until melted (not hot!)','Cereal + sprinkles','Press into the pan']},
 
+  // ---------- holiday recipes ----------
+  ...(() => {
+    const SUG = {butter:170, sugar:150, egg:50, vanilla:8.4, flour:281, baking_powder:4, salt:3}, SUGS = {butter:'170 g, softened', egg:'1 egg', vanilla:'2 tsp', baking_powder:'1 tsp', salt:'½ tsp'};
+    const cut = (id, name, cutter, o = {}) => Object.assign({id, cat:'cookies', name, method:'cutout', cutter, diff:2, ing:Object.assign({}, SUG, o.add || {}), show:Object.assign({}, SUGS, o.show || {}),
+      butter:'soft', cream:true, oven:350, minutes:9, refThick:6, target:193, brown:0.45, gluten:70,
+      steps:['Cream soft butter + sugar','Beat in egg + vanilla','Mix in flour, baking powder + salt' + (o.mixStep || ''),'Chill, roll ¼ in thick','Cut ' + (o.cutWord || name.toLowerCase()),'Bake 350°F, 8–10 min',o.deco || 'Decorate!']}, o.more || {});
+    const VC = {butter:113, sugar:200, egg:100, vanilla:8.4, flour:188, baking_powder:6, salt:1.5, milk:120}, VCS = {egg:'2 eggs', vanilla:'2 tsp', baking_powder:'1½ tsp', salt:'¼ tsp', butter:'113 g, softened'};
+    const cup = (id, name, o = {}) => Object.assign({id, cat:'cupcakes', name, method:'muffin', diff:2, ing:Object.assign({}, VC, o.add || {}), show:Object.assign({}, VCS, o.show || {}),
+      butter:'soft', cream:true, topping:'frost', cupGrams:60, dome:0.35, oven:350, minutes:19, target:205, brown:0.8, gluten:28,
+      steps:['Cream soft butter + sugar until fluffy','Eggs one at a time, then vanilla','Flour, baking powder, salt + milk' + (o.mixStep || '') + ' — just until smooth','Fill liners ⅔ full','Bake 350°F, 18–20 min',o.deco || 'Pipe on frosting']}, o.more || {});
+    const treat = (id, name, color, bits, o = {}) => ({id, cat:'candy', name, method:'meal', diff:1, stove:{vessel:'pot', style:'melt', temp:120, serve:o.serve || 'set', color, bits},
+      ing:Object.assign({butter:42, marshmallows:300, rice_cereal:168}, o.add || {}), show:Object.assign({butter:'3 tbsp', marshmallows:'6 cups (1 bag)', rice_cereal:'6 cups'}, o.show || {}),
+      steps:['Pot on LOW: melt butter','Marshmallows until just melted' + (o.tintStep || ''),'Stir in cereal' + (o.bitStep || ''), o.serve === 'balls' ? 'Shape them with buttered hands' : 'Press into the pan']});
+    const sip = (id, name, color, ing, show, steps) => ({id, cat:'drinks', name, method:'meal', diff:1, stove:{vessel:'pot', style:'simmer', min:4, serve:'mug', noBoil:true, color}, ing, show, steps});
+    const shake = (id, name, ing, show, steps, o = {}) => Object.assign({id, cat:'drinks', name, method:'drink', diff:1, drink:'shake', ing, show, butter:null, cream:false, steps}, o);
+    const fudge = (id, name, color, bits, add, show, step) => ({id, cat:'candy', name, method:'meal', diff:1, stove:{vessel:'pot', style:'melt', temp:115, serve:'set', color, bits},
+      ing:Object.assign({white_chips:510, condensed_milk:396, butter:28}, add), show:Object.assign({white_chips:'3 cups', condensed_milk:'1 can', butter:'2 tbsp'}, show),
+      steps:['Pot on LOW: white chips, condensed milk + butter','Stir until just melted + smooth', step, 'Press into the pan, chill, cut']});
+    const GEL = c => ({add:{gel_colors:1}, show:{gel_colors:'a drop of ' + c}, mixStep:', then the ' + c + ' gel color'});
+    const clean = r => { [r.ing, r.show].forEach(o => Object.keys(o).forEach(k => { if (o[k] === 0 || (o === r.show && !(k in r.ing))) delete o[k]; })); return r; };
+    return [
+      // Halloween
+      cut('pumpkincut', 'Pumpkin Sugar Cookies', 'pumpkin', Object.assign(GEL('orange'), {more:{tint:'#f08a30', topping:'icing'}, deco:'Green stems + jack-o-lantern faces'})),
+      cut('ghostcookies', 'Ghost Cookies', 'ghost', {more:{topping:'icing'}, deco:'White flood icing + candy eyes'}),
+      cut('batcookies', 'Chocolate Bat Cookies', 'bat', {add:{cocoa:43, flour:250}, show:{cocoa:'⅓ cup'}, mixStep:' + cocoa', more:{dark:true, brown:0.8}, deco:'Candy eyes!'}),
+      cut('skullcookies', 'Sugar Skull Cookies', 'skull', {more:{topping:'icing'}, deco:'White icing, bright piped flowers + dots'}),
+      cut('witchcookies', 'Witch Hat Cookies', 'witchhat', Object.assign(GEL('purple'), {more:{tint:'#6a3aa0'}, deco:'Orange band + a gold buckle'})),
+      cup('monstercupcakes', 'Monster Cupcakes', {deco:'Slime green frosting + lots of candy eyes'}),
+      cup('pumpkinspicecupcakes', 'Pumpkin Spice Cupcakes', {add:{pumpkin:120, cinnamon:5.2, ginger:1.8, milk:60}, show:{pumpkin:'½ cup', cinnamon:'2 tsp', ginger:'1 tsp', milk:'¼ cup'}, mixStep:', pumpkin + spices', deco:'Cream cheese frosting + cinnamon'}),
+      fudge('candycornfudge', 'Candy Corn Fudge', '#f6b040', [['#ffffff', 18], ['#f6d24a', 18], ['#f08a30', 18]], {gel_colors:1}, {gel_colors:'orange + yellow'}, 'Split in 3: white, yellow + orange layers'),
+      treat('spookytreats', 'Spooky Crispy Treats', '#f08a30', [['#1a1214', 22], ['#8a4ad0', 22], ['#8fd13a', 14]], {add:{gel_colors:1, candies:60}, show:{gel_colors:'orange gel', candies:'⅓ cup purple + black'}, tintStep:' + orange gel', bitStep:' + spooky candies'}),
+      shake('slimeshake', 'Slime Milkshake', {ice_cream:280, milk:120, vanilla:4.2, gel_colors:1}, {ice_cream:'2 cups', milk:'½ cup', vanilla:'1 tsp', gel_colors:'green gel'}, ['Ice cream, milk, vanilla + green gel','Blend until smooth + thick','Pour into a glass'], {tint:'#8fd13a'}),
+      // Thanksgiving
+      cut('leafcookies', 'Maple Leaf Cookies', 'leaf', {add:{sugar:0, brown_sugar:165, cinnamon:2.6}, show:{brown_sugar:'¾ cup packed', cinnamon:'1 tsp'}, mixStep:' + cinnamon', more:{brown:0.7}, deco:'Orange, red + gold icing veins'}),
+      cut('turkeycookies', 'Turkey Sugar Cookies', 'turkey', {more:{topping:'icing'}, deco:'Rainbow fall feathers + candy eyes'}),
+      cut('acorncookies', 'Brown Butter Acorn Cookies', 'acorn', {more:{brown:0.65}, deco:'Chocolate on the caps'}),
+      cut('piecookies', 'Pie Slice Cookies', 'pieslice', {add:{cinnamon:2.6}, show:{cinnamon:'1 tsp'}, mixStep:' + cinnamon', deco:'Orange flood + a white cream swirl'}),
+      sip('pumpkinsteamer', 'Pumpkin Spice Steamer', '#d89a5a', {milk:480, pumpkin:60, sugar:25, cinnamon:2.6, vanilla:4.2}, {milk:'2 cups', pumpkin:'¼ cup', sugar:'2 tbsp', cinnamon:'1 tsp', vanilla:'1 tsp'}, ['Pot on Med: milk, pumpkin, sugar + cinnamon','Whisk until steamy (don’t boil!)','Vanilla, then mug it']),
+      cup('applecidercupcakes', 'Apple Cider Cupcakes', {add:{apple:120, cinnamon:5.2, milk:60}, show:{apple:'1 apple, finely chopped', cinnamon:'2 tsp', milk:'¼ cup'}, mixStep:', apple + cinnamon', deco:'Cinnamon frosting swirl'}),
+      // Easter
+      cut('eggcookies', 'Easter Egg Cookies', 'egg', {more:{topping:'icing'}, deco:'Pastel flood + stripes, dots + zigzags'}),
+      cut('bunnycookies', 'Bunny Sugar Cookies', 'bunny', {more:{topping:'icing'}, deco:'White bunnies, pink ears + noses'}),
+      cut('chickcookies', 'Lemon Chick Cookies', 'chick', {add:{lemon:15}, show:{lemon:'zest + 1 tbsp juice'}, mixStep:' + lemon', more:{topping:'icing'}, deco:'Yellow flood, orange beak, candy eye'}),
+      cut('carrotcookies', 'Carrot Cookies', 'carrot', Object.assign(GEL('orange'), {more:{tint:'#f08a30'}, deco:'Green leafy tops + little lines'})),
+      cup('carrotcupcakes', 'Carrot Cake Cupcakes', {add:{carrot:150, cinnamon:5.2}, show:{carrot:'2 carrots, shredded', cinnamon:'2 tsp'}, mixStep:', carrot + cinnamon', deco:'Cream cheese frosting + a tiny carrot'}),
+      cup('lemoncupcakes', 'Lemon Chick Cupcakes', {add:{lemon:30}, show:{lemon:'zest + 2 tbsp juice'}, mixStep:' + lemon', deco:'Yellow frosting + candy eyes'}),
+      treat('nesttreats', 'Easter Nest Treats', '#d8b070', [['#f8c8d8', 18], ['#bfe3f8', 18], ['#fbe7a0', 18]], {serve:'balls', add:{candies:80}, show:{candies:'pastel candy eggs'}, bitStep:', press a dip in each + add candy eggs'}),
+      // July 4th
+      cut('flagcookies', 'Flag Sugar Cookies', 'flag', {more:{topping:'icing'}, deco:'Red + white stripes, a blue corner + stars'}),
+      cut('fireworkcookies', 'Firework Star Cookies', 'star', {add:{sprinkles:45}, show:{sprinkles:'⅓ cup red, white + blue'}, mixStep:' + sprinkles', cutWord:'stars', deco:'Sparkly sanding sugar'}),
+      cut('rocketpopcookies', 'Rocket Pop Cookies', 'rocketpop', {more:{topping:'icing'}, deco:'Red, white + blue stripes'}),
+      cup('usacupcakes', 'Red White + Blue Cupcakes', {add:{blueberries:90}, show:{blueberries:'½ cup'}, mixStep:' + blueberries', deco:'White frosting, red + blue sprinkles'}),
+      shake('usalemonade', 'Red White + Blue Lemonade', {water:960, lemon:270, sugar:200, strawberries:150, blueberries:60}, {water:'4 cups', lemon:'6 lemons (juice)', sugar:'1 cup', strawberries:'1 cup, blended', blueberries:'a handful'}, ['Blend strawberries','Stir with lemon juice, sugar + water','Over ice, blueberries on top']),
+      // Valentine's
+      cut('heartcookies', 'Pink Heart Cookies', 'heart', Object.assign(GEL('pink'), {more:{tint:'#f4a6c0', topping:'icing'}, cutWord:'hearts', deco:'Red + white icing, heart sprinkles'})),
+      cut('loveletters', 'Love Letter Cookies', 'envelope', {more:{topping:'icing'}, cutWord:'envelopes', deco:'Pipe the flap + a little heart seal'}),
+      cut('lipcookies', 'Lip Cookies', 'lips', Object.assign(GEL('red'), {more:{tint:'#d6303a'}, cutWord:'lips', deco:'Shiny red + pink pearls'})),
+      cup('pinkvelvet', 'Pink Velvet Cupcakes', Object.assign({add:{gel_colors:1, cocoa:5}, show:{gel_colors:'pink gel', cocoa:'2 tsp'}, mixStep:', cocoa + pink gel', deco:'Cream cheese frosting + hearts'}, {more:{tint:'#f27aae'}})),
+      sip('pinkcocoa', 'Pink Hot Chocolate', '#f2b8c8', {milk:480, white_chips:85, strawberries:60, gel_colors:1, marshmallows:25}, {milk:'2 cups', white_chips:'½ cup', strawberries:'¼ cup, blended', gel_colors:'a drop of pink', marshmallows:'½ cup'}, ['Pot on Med: milk until steamy (don’t boil!)','Whisk in white chocolate + strawberry','Mug it, marshmallows on top']),
+      treat('valentinetreats', 'Valentine Crispy Treats', '#f4a6c0', [['#d6303a', 22], ['#ffffff', 18], ['#e8478a', 18]], {add:{gel_colors:1, sprinkles:30}, show:{gel_colors:'pink gel', sprinkles:'¼ cup heart sprinkles'}, tintStep:' + pink gel', bitStep:' + heart sprinkles'}),
+      // St. Patrick's
+      cut('shamrockcookies', 'Shamrock Cookies', 'shamrock', Object.assign(GEL('green'), {more:{tint:'#3a9a5a', topping:'icing'}, cutWord:'shamrocks', deco:'Green sanding sugar + gold pearls'})),
+      cut('rainbowcookies', 'Rainbow Cookies', 'rainbow', {more:{topping:'icing'}, cutWord:'rainbows', deco:'Pipe red, orange, yellow, green, blue + purple stripes'}),
+      cup('mintchipcupcakes', 'Mint Chip Cupcakes', {add:{gel_colors:1, chips:85}, show:{gel_colors:'green gel', chips:'½ cup mini'}, mixStep:', green gel + mini chips', deco:'Mint green frosting', more:{tint:'#8fd8a8'}}),
+      shake('mintshake', 'Mint Shake', {ice_cream:280, milk:120, peppermint:10, gel_colors:1}, {ice_cream:'2 cups', milk:'½ cup', peppermint:'1 tbsp crushed', gel_colors:'green gel'}, ['Ice cream, milk, peppermint + green gel','Blend until smooth + thick','Pour into a glass'], {tint:'#9ae0b0'}),
+      treat('potofgold', 'Pot of Gold Treats', '#3a9a5a', [['#d4a838', 30], ['#f6d24a', 20]], {add:{gel_colors:1, candies:60}, show:{gel_colors:'green gel', candies:'⅓ cup gold candies'}, tintStep:' + green gel', bitStep:' + gold candies'}),
+      // Hanukkah
+      cut('dreidelcookies', 'Dreidel Cookies', 'dreidel', {more:{topping:'icing'}, deco:'Blue + white icing, silver pearls'}),
+      cut('starcookies', 'Star Cookies', 'star6', {more:{topping:'icing'}, cutWord:'stars', deco:'Blue icing + silver sanding sugar'}),
+      {id:'sufganiyot', cat:'fried', name:'Sufganiyot (Jelly Donuts)', method:'griddle', fry:true, item:'donut', portion:55, diff:3, topping:'glaze',
+        ing:{flour:375, milk:240, yeast:7, sugar:50, butter:57, egg:50, salt:3}, show:{milk:'240 g, warm', yeast:'2¼ tsp', butter:'57 g, softened', egg:'1 egg', salt:'½ tsp'},
+        butter:'soft', cream:false, panTemp:360, target:195, brown:1.0, gluten:999,
+        steps:['Make a soft yeast dough','Cut rounds','Oil to 360°F','Fry ~1 min a side until golden','Fill with jam, dust with powdered sugar']},
+      {id:'latkes', cat:'fried', name:'Latkes', method:'griddle', item:'hashbrown', portion:90, diff:2,
+        ing:{potato:440, onion:110, egg:50, flour:30, oil:30, salt:3}, show:{potato:'2 potatoes, shredded', onion:'½ onion, grated', egg:'1 egg', flour:'¼ cup', oil:'2 tbsp', salt:'½ tsp'},
+        butter:null, cream:false, panTemp:370, target:190, brown:1.4, gluten:999,
+        steps:['Shred potatoes + onion, squeeze out the water','Mix with egg, flour + salt','Oil on Med-High, flatten patties in','Fry until deep golden, flip','Serve with applesauce + sour cream']},
+      fudge('geltfudge', 'Chocolate Gelt Bites', '#3a2014', [['#d4a838', 26], ['#c8ccd2', 26]], {white_chips:0, chips:510}, {chips:'3 cups'}, 'Gold + silver sprinkles on top'),
+      // New Year's
+      cut('clockcookies', 'Midnight Clock Cookies', 'clock', {more:{topping:'icing'}, deco:'White face, black hands at 12'}),
+      cut('blackwhite', 'Black + White Cookies', 'circle', {add:{lemon:5}, show:{lemon:'½ tsp zest'}, mixStep:' + lemon zest', more:{topping:'icing', refThick:8}, cutWord:'big circles', deco:'Half white icing, half chocolate'}),
+      cut('glasscookies', 'Sparkle Glass Cookies', 'glass', {more:{topping:'icing'}, deco:'Gold icing + gold pearls for bubbles'}),
+      cup('goldcupcakes', 'Sparkling Gold Cupcakes', {deco:'White frosting + gold + silver sprinkles'}),
+      treat('nyetreats', 'Confetti Crispy Treats', '#f0e0b0', [['#d4a838', 26], ['#c8ccd2', 26], ['#1a1214', 18]], {add:{sprinkles:30}, show:{sprinkles:'¼ cup gold, silver + black'}, bitStep:' + sprinkles'}),
+      // Birthday
+      cut('ballooncookies', 'Balloon Cookies', 'balloon', {more:{topping:'icing'}, deco:'Bright colors + a shiny white dot'}),
+      cut('bdaycakecookies', 'Birthday Cake Cookies', 'bdaycake', {add:{sprinkles:45}, show:{sprinkles:'⅓ cup'}, mixStep:' + sprinkles', cutWord:'cakes', deco:'Pink frosting + a candle flame'}),
+      {id:'bdaychunk', cat:'cookies', name:'Birthday Cake Batter Cookies', method:'scoop', diff:1,
+        ing:{butter:113, sugar:150, egg:50, vanilla:8.4, flour:156, cake_mix:60, baking_powder:2, salt:1.5, white_chips:85, sprinkles:45},
+        show:{butter:'113 g, softened', egg:'1 egg', vanilla:'2 tsp', cake_mix:'½ cup vanilla cake mix', baking_powder:'½ tsp', salt:'¼ tsp'},
+        butter:'soft', cream:true, spread:0.9, oven:350, minutes:10, refSize:50, target:190, brown:0.6, gluten:60,
+        steps:['Cream butter + sugar','Egg + vanilla','Flour, cake mix, baking powder + salt','White chips + sprinkles','Bake 350°F, 9–11 min — still pale']},
+      shake('bdayshake', 'Birthday Cake Milkshake', {ice_cream:280, milk:120, cake_mix:30, sprinkles:15}, {ice_cream:'2 cups', milk:'½ cup', cake_mix:'¼ cup cake mix', sprinkles:'2 tbsp'}, ['Ice cream, milk, cake mix + sprinkles','Blend until thick','Sprinkle rim, pour in']),
+      treat('bdaytreats', 'Funfetti Crispy Treats', '#f0e0b0', [['#ff4d6d', 16], ['#ffd24a', 16], ['#5ad18a', 16], ['#6ab8ff', 16]], {add:{sprinkles:30}, show:{sprinkles:'¼ cup rainbow'}, bitStep:' + sprinkles'}),
+    ].map(clean);
+  })(),
+
 ];
 
 // structural groups used for judging ratios (relative to flour)
@@ -1416,5 +1513,16 @@ const ICING = ['#ffffff','#e8679a','#7a1f2e','#d6303a','#2e8b57','#2b1d22','#7fc
 const US_CUPS = [{label:'1 tbsp', c:1/16}, {label:'¼ cup', c:.25}, {label:'⅓ cup', c:1/3}, {label:'½ cup', c:.5}, {label:'1 cup', c:1}];
 const US_BUTTER = [{label:'1 tbsp', c:1/16}, {label:'½ stick', c:.25}, {label:'1 stick', c:.5}];
 
-const CATS = [['all','All'],['meals','Pasta + Meals'],['soups','Soups'],['lunch','Lunch'],['dinner','Dinner'],['fried','Fried'],['candy','Candy'],['drinks','Drinks'],['xmas','Christmas'],['cookies','Cookies'],['cakes','Cakes + Pies'],['cupcakes','Muffins + Treats'],['breads','Breads'],['breakfast','Breakfast']];
-['ghouse','candycanecookies','snowmancookies','ornamentcookies','stockingcookies','mintchoccookies','gingercrinkles','xmasmms','cherrywhite','gingercupcakes','snowballcupcakes','peppermintcocoa','peppermintfudge','reindeerchow','wreaths','xmascrispy','spritz','linzer','fudge','ricetreats','ginger','sugar','shortbread','snowball','crinkle','snicker','blossom','thumbprint','molasses','pumpkinpie','gingersnaps','hotcocoacookies','peppermintcookies','gingerbreadcake','gingerbreadpancakes','eggnog','pepbrownies','whitehotchoc','cider','bark','birthday'].forEach(id => { const r = RECIPES.find(x => x.id === id); if (r) r.xmas = true; });
+const CATS = [['all','All'],['meals','Pasta + Meals'],['soups','Soups'],['lunch','Lunch'],['dinner','Dinner'],['fried','Fried'],['candy','Candy'],['drinks','Drinks'],['hol','Holidays'],['cookies','Cookies'],['cakes','Cakes + Pies'],['cupcakes','Muffins + Treats'],['breads','Breads'],['breakfast','Breakfast']];
+const HOLIDAYS = [
+  ['xmas', 'Christmas', ['ghouse','candycanecookies','snowmancookies','ornamentcookies','stockingcookies','mintchoccookies','gingercrinkles','xmasmms','cherrywhite','gingercupcakes','snowballcupcakes','peppermintcocoa','peppermintfudge','reindeerchow','wreaths','xmascrispy','spritz','linzer','fudge','ricetreats','ginger','sugar','shortbread','snowball','crinkle','snicker','blossom','thumbprint','molasses','pumpkinpie','gingersnaps','hotcocoacookies','peppermintcookies','gingerbreadcake','gingerbreadpancakes','eggnog','pepbrownies','whitehotchoc','cider','bark','birthday']],
+  ['halloween', 'Halloween', ['pumpkincut','ghostcookies','batcookies','skullcookies','witchcookies','monstercupcakes','pumpkinspicecupcakes','candycornfudge','spookytreats','slimeshake','pumpkincookies','pumpkinbars','pumpkinmuffins','pumpkin','monster','candycookies','cider','caramel','pigsblanket','chili','puppychow','dblchoc']],
+  ['thanksgiving', 'Thanksgiving', ['leafcookies','turkeycookies','acorncookies','piecookies','pumpkinsteamer','applecidercupcakes','pumpkinpie','applepie','pecanpie','cherrypie','pumpkinbars','pumpkincookies','pumpkinmuffins','pumpkin','pumpkinpancakes','cornbread','cornmuffins','mashed','applecrisp','cider','potroast','potpie','fritters','applemuffins','bread','honeyoat']],
+  ['easter', 'Easter', ['eggcookies','bunnycookies','chickcookies','carrotcookies','carrotcupcakes','lemoncupcakes','nesttreats','carrotcake','coconutcake','lemoncake','lemonbars','lemonpoppy','lemonmeringue','macarons','macaroons','cinnamonrolls','frenchtoast','strawberrycake','fruittart','unicorncut']],
+  ['july4', 'July 4th', ['flagcookies','fireworkcookies','rocketpopcookies','usacupcakes','usalemonade','blueberrypie','cherrypie','applepie','fruittart','shortcake','smoresbars','smores','burgers','sliders','corndogs','icecream','strawicecream','lemonade','strawlemonade','chocstrawberries','funnelcake']],
+  ['valentine', "Valentine's", ['heartcookies','loveletters','lipcookies','pinkvelvet','pinkcocoa','valentinetreats','redvelvetcookies','redvelvetcake','redvelvet','redvelvetpancakes','chocstrawberries','truffles','strawberry','strawberrycake','strawmuffins','macarons','lava','cheesecake','strawshake','cottoncandy','choclayer']],
+  ['stpat', "St. Patrick's", ['shamrockcookies','rainbowcookies','mintchipcupcakes','mintshake','potofgold','sodabread','beefstew','potatosoup','mashed','shepherds','mintchoccookies','unicorn']],
+  ['hanukkah', 'Hanukkah', ['dreidelcookies','starcookies','sufganiyot','latkes','geltfudge','donuts','cheesecake','bread','shortbread','sugar','thumbprint','linzer']],
+  ['newyear', "New Year's", ['clockcookies','blackwhite','glasscookies','goldcupcakes','nyetreats','truffles','chocstrawberries','fudge','toffee','cremebrulee','eclairs','creampuffs','macarons','pizza','mozzsticks','pigsblanket']],
+  ['birthday', 'Birthday', ['ballooncookies','bdaycakecookies','bdaychunk','bdayshake','bdaytreats','birthday','funfetti','funfetticookies','fcupcakes','funfettipancakes','cupcaketower','icecreamcake','cakepops','choclayer','chococake','cake','vcupcakes','ccupcakes','icecream','pizza','unicorn','unicorncut']]];
+HOLIDAYS.forEach(([k, , ids]) => ids.forEach(id => { const r = RECIPES.find(x => x.id === id); if (r) { (r.hol = r.hol || []).push(k); if (k === 'xmas') r.xmas = true; } }));

@@ -52,14 +52,17 @@
   function bestStars() { try { return JSON.parse(localStorage.getItem('bakehouse-best') || '{}'); } catch (e) { return {}; } }
   function saveBest(id, s) { try { const b = bestStars(); if (!b[id] || b[id] < s) { b[id] = s; localStorage.setItem('bakehouse-best', JSON.stringify(b)); } } catch (e) {} }
   function starStr(s) { let o = ''; for (let i = 1; i <= 5; i++) o += s >= i ? '★' : s >= i - .5 ? '⯪' : '☆'; return o; }
-  let titleCat = 'all';
+  let titleCat = 'all', titleHol = 'xmas';
   function buildTitle() {
     const cats = $('recipeCats'); cats.innerHTML = '';
     CATS.forEach(([id, l]) => { const b = document.createElement('button'); b.className = 'chip' + (titleCat === id ? ' on' : ''); b.textContent = l;
       b.onclick = () => { titleCat = id; SFX.click(); buildTitle(); }; cats.appendChild(b); });
+    if (titleCat === 'hol') { const br = document.createElement('div'); br.style.flexBasis = '100%'; br.style.height = '0'; cats.appendChild(br);
+      HOLIDAYS.forEach(([id, l]) => { const b = document.createElement('button'); b.className = 'chip' + (titleHol === id ? ' on' : ''); b.textContent = l;
+        b.onclick = () => { titleHol = id; SFX.click(); buildTitle(); }; cats.appendChild(b); }); }
     const grid = $('recipeGrid'); grid.innerHTML = '';
     const best = bestStars();
-    RECIPES.filter(r => titleCat === 'all' || (titleCat === 'xmas' ? r.xmas : r.cat === titleCat)).forEach(r => {
+    RECIPES.filter(r => titleCat === 'all' || (titleCat === 'hol' ? (r.hol || []).includes(titleHol) : r.cat === titleCat)).forEach(r => {
       const b = document.createElement('button'); b.className = 'rcard';
       b.innerHTML = `${r.name}<div class="meta"><span>${'●'.repeat(r.diff)}${'○'.repeat(3 - r.diff)}</span><span class="best">${best[r.id] ? starStr(best[r.id]) : ''}</span></div>`;
       b.onclick = () => start(r, false);
@@ -508,6 +511,7 @@
     c.r = Math.exp(c.r / w); c.g = Math.exp(c.g / w); c.b = Math.exp(c.b / w);
     // cooked doughs are a touch warmer than raw flour white
     c.multiply(new THREE.Color(1, 0.96, 0.88));
+    if (grams.gel_colors && S.recipe && S.recipe.tint) c.lerp(new THREE.Color(S.recipe.tint), 0.82);
     // flour + wet = slightly creamier/darker
     return c;
   }
@@ -617,13 +621,13 @@
     const col = mixedColor(S.grams);
     const g = groupsOf(S.grams);
     const dark = g.cocoa / Math.max(1, g.flour) > 0.15 || (S.grams.molasses || 0) / Math.max(1, g.flour) > 0.25;
-    if (S.grams.gel_colors) col.lerp(new THREE.Color(1, 1, 1), 0.8); // tinted doughs: let the pastels show true
+    if (S.grams.gel_colors && !S.recipe.tint) col.lerp(new THREE.Color(1, 1, 1), 0.8); // tinted doughs: let the pastels show true
     const ch = (S.grams.chips || 0) + (S.grams.white_chips || 0);
     const bits = [];
     ['chips', 'white_chips', 'oats', 'pecans', 'coconut', 'candies', 'sprinkles', 'peppermint', 'cherries', 'marshmallows', 'rice_cereal', 'graham'].forEach(k => {
       const gr = S.grams[k] || 0; if (gr > 0) bits.push({k, amt: clamp(gr / Math.max(1, g.flour) / 1.2, .2, 2)}); });
     dough = {color: col, bits, bump: TX.lumps(.07, 1), chips: ch ? clamp(ch / Math.max(1, g.flour) / 1.2, .2, 2) : 0, dark,
-      chipColor: (S.grams.white_chips || 0) > (S.grams.chips || 0) ? 0xf3e9d2 : 0x2a170c, confetti: S.grams.sprinkles ? confettiTex() : null, marble: S.grams.gel_colors ? TX.pastelSwirl() : null,
+      chipColor: (S.grams.white_chips || 0) > (S.grams.chips || 0) ? 0xf3e9d2 : 0x2a170c, confetti: S.grams.sprinkles ? confettiTex() : null, marble: S.grams.gel_colors && !S.recipe.tint ? TX.pastelSwirl() : null,
       pancakeBits: S.grams.blueberries ? {color: 0x2e2a5e, n: 9, r: 0.0045} : (S.grams.chips || S.grams.white_chips) ? {color: (S.grams.white_chips || 0) > (S.grams.chips || 0) ? 0xf3e9d2 : 0x2a170c, n: 10, r: 0.003} : null,
       panSpots: S.grams.blueberries ? TX.spots(['#3a2f6e', '#4b3f8a', '#2e2550', '#5b3a78'], 40, 13, 11, true)
         : (S.grams.chips || S.grams.white_chips) ? TX.spots([(S.grams.white_chips || 0) > (S.grams.chips || 0) ? '#f3e9d2' : '#2a170c'], 46, 7, 6, true) : null};
