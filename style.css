@@ -135,3 +135,6 @@ button{font-family:inherit;cursor:pointer;border:none}
 
 #recipeCats{margin:0 0 12px}
 #recipeGrid{max-height:calc(100vh - 210px);overflow:auto;padding:4px}
+#resNotes .tip{display:block;color:#6b5a5e;font-size:12.5px;line-height:1.35;margin:1px 0 4px}
+#actions button.sw{width:26px;height:26px;min-width:0;padding:0;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #0003}
+#actions button.sw.on{box-shadow:0 0 0 3px #7a1f2e}

@@ -91,16 +91,21 @@ const SIM = (() => {
   const cookieGeos = [];
   function cookieGeo(i) {
     if (!cookieGeos.length) for (let v = 0; v < 4; v++) {
-      const g = new THREE.SphereGeometry(1, 40, 24), p = g.attributes.position;
+      const g = new THREE.SphereGeometry(1, 64, 34), p = g.attributes.position;
       for (let j = 0; j < p.count; j++) {
         const x = p.getX(j), y = p.getY(j), z = p.getZ(j);
         const n = TX.fbm(x * 2.2 + v * 7, z * 2.2 + y * 1.3 + v * 3, 4);
-        const s = 0.88 + n * 0.26; const yy = y < 0 ? y * 0.35 : y; // flat bottom
+        const s = 0.88 + n * 0.26; let yy = y < 0 ? y * 0.35 : y; // flat bottom
+        if (y > 0.15) { const cr = TX.fbm(x * 7 + v * 13, z * 7 - v * 5, 3), ridge = 1 - Math.abs(cr - .5) * 2; yy += (cr - .5) * 0.16 * y - Math.pow(Math.max(0, ridge - 0.82), 1) * 0.5 * y; }
         p.setXYZ(j, x * s, yy * (0.85 + n * .3), z * s);
       }
       const col = new Float32Array(p.count * 3);
-      for (let j = 0; j < p.count; j++) { const y = p.getY(j); const k = y > 0 ? 0.74 + 0.26 * Math.pow(y, 0.6) + (TX.fbm(p.getX(j) * 6, p.getZ(j) * 6, 2) - .5) * .12 : 0.62;
-        col[j * 3] = k; col[j * 3 + 1] = k * 0.96; col[j * 3 + 2] = k * 0.92; }
+      for (let j = 0; j < p.count; j++) { const y = p.getY(j), rh = Math.hypot(p.getX(j), p.getZ(j));
+        let k = y > 0 ? 0.74 + 0.26 * Math.pow(Math.max(0, y), 0.6) + (TX.fbm(p.getX(j) * 6, p.getZ(j) * 6, 2) - .5) * .14 : 0.62;
+        if (y > -0.05) { const rim = Math.min(1, Math.max(0, (rh - 0.72) / 0.3)); k *= 1 - 0.2 * rim * rim; }
+        const cr = TX.fbm(p.getX(j) * 7 + v * 13, p.getZ(j) * 7 - v * 5, 3), crack = Math.max(0, 1 - Math.abs(cr - .5) * 2 - 0.82) * 4;
+        if (y > 0.15) k *= 1 + crack * 0.18;
+        col[j * 3] = k; col[j * 3 + 1] = k * 0.955; col[j * 3 + 2] = k * 0.9; }
       g.setAttribute('color', new THREE.BufferAttribute(col, 3));
       g.computeVertexNormals(); cookieGeos.push(g);
     }
@@ -125,6 +130,38 @@ const SIM = (() => {
         [0.4, -3.8], [0.6, -1.6], [-0.4, -1.0], [-2.5, -0.9], [-3.1, -0.4], [-3.1, 0.4], [-2.4, 1.0], [-0.6, 2.2], [-0.2, 2.9]];
       s.moveTo(p[0][0], p[0][1]); p.slice(1).forEach(([x, y]) => s.lineTo(x, y)); s.closePath(); return s;
     }
+    const fromPts = (p, smooth) => { const v = p.map(([x, y]) => new THREE.Vector2(x, y)); if (smooth) { v.push(v[0].clone()); s.setFromPoints(new THREE.SplineCurve(v).getPoints(140)); } else { s.setFromPoints(v); s.closePath(); } return s; };
+    const polar = fn => { const p = []; for (let i = 0; i < 160; i++) { const a = i / 160 * Math.PI * 2, r = fn(a); p.push([Math.cos(a) * r, Math.sin(a) * r]); } return fromPts(p); };
+    const mirror = (half, smooth) => fromPts(half.concat(half.slice(1, -1).reverse().map(([x, y]) => [-x, y])), smooth);
+    if (kind === 'flower') return polar(a => 3.0 + 1.0 * Math.pow(Math.abs(Math.cos(a * 2.5)), 0.7));
+    if (kind === 'snowflake') return polar(a => 1.9 + 2.5 * Math.pow(Math.abs(Math.cos(a * 3)), 14) + 0.9 * Math.pow(Math.abs(Math.cos(a * 3 + Math.PI / 2 * 0)), 3) * 0.6 + 0.5 * Math.pow(Math.abs(Math.cos(a * 9)), 8));
+    if (kind === 'handpie') { const p = []; for (let i = 0; i <= 60; i++) { const a = i / 60 * Math.PI; p.push([Math.cos(a) * 4.4, Math.sin(a) * 4.4 - 1.6]); } return fromPts(p); }
+    if (kind === 'croissant' || kind === 'moon') { const p = [], c = 2.2, rho = Math.hypot(4 * Math.cos(0.7) - c, 4 * Math.sin(0.7));
+      for (let i = 0; i <= 60; i++) { const a = 0.7 + i / 60 * (Math.PI * 2 - 1.4); p.push([Math.cos(a) * 4, Math.sin(a) * 4]); }
+      const a0 = Math.atan2(-4 * Math.sin(0.7), 4 * Math.cos(0.7) - c), a1 = Math.atan2(4 * Math.sin(0.7), 4 * Math.cos(0.7) - c) - Math.PI * 2;
+      for (let i = 1; i < 40; i++) { const a = a0 + (a1 - a0) * i / 40; p.push([c + Math.cos(a) * rho, Math.sin(a) * rho]); } return fromPts(p); }
+    if (kind === 'ornament') { const p = []; for (let i = 0; i <= 70; i++) { const a = (110 + i / 70 * 320) * Math.PI / 180; p.push([Math.cos(a) * 3.5, Math.sin(a) * 3.5 - 0.7]); }
+      p.push([1.0, 3.1], [1.0, 3.8], [-1.0, 3.8], [-1.0, 3.1]); return fromPts(p); }
+    if (kind === 'snowman') { const cs = [[0, -1.7, 2.7], [0, 2.3, 1.75]], p = [];
+      cs.forEach(([cx, cy, r], ci) => { for (let i = 0; i < 90; i++) { const a = i / 90 * Math.PI * 2, x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r; if (!cs.some(([ox, oy, orr], oi) => oi !== ci && Math.hypot(x - ox, y - oy) < orr)) p.push([x, y]); } });
+      p.sort((u, v) => Math.atan2(u[1] + 0.2, u[0]) - Math.atan2(v[1] + 0.2, v[0])); return fromPts(p); }
+    if (kind === 'candycane') { const W = 0.75, path = []; for (let i = 0; i <= 10; i++) path.push([0.9, -4.2 + i * 0.56]);
+      for (let i = 1; i <= 24; i++) { const a = i / 24 * Math.PI; path.push([-0.65 + Math.cos(a) * 1.55, 1.4 + Math.sin(a) * 1.55]); } path.push([-2.2, 0.5]);
+      const L = [], Rr = []; path.forEach((pt, i) => { const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+        L.push([pt[0] - dy / l * W, pt[1] + dx / l * W]); Rr.push([pt[0] + dy / l * W, pt[1] - dx / l * W]); });
+      return fromPts(L.concat(Rr.reverse())); }
+    if (kind === 'stocking') return fromPts([[-1.3, 4.1], [1.5, 4.1], [1.5, -0.6], [2.6, -1.4], [3.4, -2.6], [2.9, -3.8], [0.6, -3.9], [-1.0, -2.8], [-1.4, -1.0]], true);
+    if (kind === 'mitten') return fromPts([[-2.0, -3.9], [2.0, -3.9], [2.3, 0.4], [2.0, 2.8], [0.8, 3.9], [-0.7, 3.5], [-1.4, 2.2], [-1.7, 1.3], [-2.7, 1.8], [-3.5, 1.1], [-3.1, 0.1], [-2.2, -0.7]], true);
+    if (kind === 'bell') return mirror([[0, 4.2], [0.9, 3.8], [1.5, 2.6], [1.8, 0.4], [2.5, -1.8], [3.6, -2.7], [3.6, -3.3], [0.8, -3.3], [0.7, -4.2], [0, -4.3]], true);
+    if (kind === 'present') return fromPts([[-3, -3.5], [3, -3.5], [3, 1.5], [0.5, 1.5], [1.9, 3.3], [0.7, 3.8], [0, 2.1], [-0.7, 3.8], [-1.9, 3.3], [-0.5, 1.5], [-3, 1.5]]);
+    if (kind === 'holly') return mirror([[0, 4.4], [1.0, 3.1], [2.2, 3.0], [1.6, 1.5], [2.6, 0.5], [1.8, -0.5], [2.4, -1.9], [1.2, -2.3], [0.7, -3.6], [0, -4.4]]);
+    if (kind === 'house') return fromPts([[-3, -3.7], [3, -3.7], [3, 0.6], [3.7, 0.6], [0, 4.2], [-3.7, 0.6], [-3, 0.6]]);
+    if (kind === 'reindeer') return mirror([[0, 1.6], [0.7, 1.9], [1.2, 3.0], [1.0, 4.0], [1.6, 3.6], [1.9, 4.4], [2.3, 3.4], [1.9, 2.3], [2.6, 2.0], [1.6, 1.1], [1.4, -0.6], [1.0, -2.6], [0.6, -3.6], [0, -3.8]], true);
+    if (kind === 'angel') return mirror([[0, 4.4], [0.9, 4.0], [1.0, 3.0], [0.6, 2.2], [2.6, 3.2], [3.6, 2.4], [3.0, 0.4], [1.4, 0.6], [2.2, -3.8], [0, -3.8]], true);
+    if (kind === 'gift_tag') return fromPts([[-3.4, -2.4], [2.0, -2.4], [3.6, 0], [2.0, 2.4], [-3.4, 2.4]]);
+    if (kind === 'butterfly') return polar(a => 1.6 + 2.6 * Math.pow(Math.abs(Math.sin(a * 2 + Math.PI / 2 * 0)), 0.9) * (Math.abs(Math.cos(a)) * 0.8 + 0.2) + 0.4);
+    if (kind === 'cat') return mirror([[0, 2.2], [1.0, 2.4], [2.2, 4.0], [2.6, 1.8], [3.0, 0.2], [2.6, -1.8], [1.6, -3.4], [0, -3.8]], true);
+    if (kind === 'bat') return mirror([[0, 2.2], [0.4, 2.9], [0.8, 1.9], [2.2, 2.4], [4.2, 2.6], [3.6, 0.6], [2.8, 0.9], [2.4, -0.4], [1.4, 0.1], [0.6, -1.6], [0, -2.2]]);
     let half;
     if (kind === 'tree') half = [[0, 4.6], [1.5, 2.4], [0.9, 2.4], [2.4, 0.2], [1.4, 0.2], [3.1, -2.2], [0.7, -2.2], [0.7, -3.6]];
     else half = [[0, 4.6], [1.0, 4.3], [1.5, 3.4], [1.3, 2.3], [0.7, 1.8], [2.6, 1.5], [3.5, 1.0], [3.3, 0.3], [2.3, 0.2], [1.4, 0.1],
@@ -166,6 +203,25 @@ const SIM = (() => {
     if (g && !g.attributes.color) { const col = new Float32Array(g.attributes.position.count * 3).fill(1); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
     return ITEM_GEO[type] = g;
   }
+  const _bitMats = {};
+  function bitMat(col, rough = .4) { const k = col + ':' + rough; return _bitMats[k] || (_bitMats[k] = new THREE.MeshStandardMaterial({color: col, roughness: rough})); }
+  const _bg = {};
+  const once = (k, fn) => () => _bg[k] || (_bg[k] = fn());
+  const BITS = {
+    chips: {geo: () => CHIP_GEO, cols: [0x2a170c, 0x24130a, 0x301b0e], rough: .28, melt: true},
+    white_chips: {geo: () => CHIP_GEO, cols: [0xf3e9d2, 0xefe2c4], rough: .45, melt: true},
+    oats: {geo: once('oat', () => { const g = new THREE.CylinderGeometry(0.0036, 0.0036, 0.0009, 9); g.scale(1.25, 1, 0.85); return g; }), cols: [0xd9c28e, 0xcdb47c, 0xe2cea0], rough: .85, base: 6, per: 6, tilt: 1.2, sink: 0.04},
+    pecans: {geo: once('pecan', () => { const g = new THREE.SphereGeometry(0.0045, 8, 6); g.scale(1.5, 0.55, 0.85); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + Math.sin(p.getX(i) * 2200) * 0.0005); g.computeVertexNormals(); return g; }), cols: [0x6e3a18, 0x5a2e12, 0x7a4420], rough: .6, base: 3, per: 4},
+    coconut: {geo: once('coco', () => new THREE.BoxGeometry(0.0065, 0.0007, 0.0012)), cols: [0xfbf6ec, 0xf1e6cc], rough: .7, base: 8, per: 8, tilt: 1.5},
+    candies: {geo: once('candy', () => { const g = new THREE.SphereGeometry(0.0058, 12, 8); g.scale(1, 0.45, 1); return g; }), cols: [0xd8262e, 0x1f5fbf, 0x2e9a3e, 0xf2c41a, 0xe8701a, 0x5a3018], rough: .22, base: 4, per: 4, tilt: .6},
+    sprinkles: {geo: once('jim', () => { const g = new THREE.CylinderGeometry(0.0008, 0.0008, 0.0055, 5); g.rotateZ(Math.PI / 2); return g; }), cols: [0xff5a8a, 0x5ab8ff, 0xffd24a, 0x6ad48a, 0xb48aff, 0xffffff], rough: .35, base: 10, per: 6},
+    peppermint: {geo: once('mint', () => new THREE.DodecahedronGeometry(0.0028, 0)), cols: [0xd8262e, 0xffffff, 0xe84050], rough: .25, base: 4, per: 5, tilt: 3},
+    cherries: {geo: once('cher', () => { const g = new THREE.SphereGeometry(0.0055, 10, 8); g.scale(1, 0.8, 1); return g; }), cols: [0x8a0f1a, 0xa0141e], rough: .2, base: 2, per: 2, sink: 0.05},
+    marshmallows: {geo: once('mm', () => new THREE.CylinderGeometry(0.004, 0.004, 0.005, 10)), cols: [0xfdfbf6], rough: .8, base: 3, per: 3, sink: 0.05},
+    rice_cereal: {geo: once('rc', () => { const g = new THREE.SphereGeometry(0.0022, 6, 4); g.scale(1.5, 0.8, 1); return g; }), cols: [0xe8cf98, 0xdcc080], rough: .7, base: 6, per: 6, tilt: 2},
+    blueberries: {geo: once('bb', () => new THREE.SphereGeometry(0.0048, 10, 8)), cols: [0x2e2a5e, 0x3b3570], rough: .5, base: 2, per: 3, sink: 0.08},
+    graham: {geo: once('gr', () => new THREE.BoxGeometry(0.006, 0.0015, 0.005)), cols: [0xb87a3e, 0xa86a30], rough: .8, base: 3, per: 4, tilt: 1.5},
+  };
   function makeCookie(mass, dough, idx, type) {
     if (type) {
       const vol = mass / 1.1, r0 = Math.cbrt(vol * 3 / (4 * Math.PI)) / 100;
@@ -180,20 +236,24 @@ const SIM = (() => {
     const geo = cookieGeo(idx);
     const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true;
     const chipMeshes = [];
-    if (dough.chips) {
-      // real-size chips sitting ON the surface (found by raycasting the cookie shape), counter-scaled so they stay chip-shaped
-      const cm = new THREE.MeshStandardMaterial({color: dough.chipColor || 0x2a170c, roughness: dough.chipColor === 0xf3e9d2 ? .45 : .28});
+    const bitList = (dough.bits && dough.bits.length) ? dough.bits : dough.chips ? [{k: dough.chipColor === 0xf3e9d2 ? 'white_chips' : 'chips', amt: dough.chips}] : [];
+    if (bitList.length) {
+      // real-size bits sitting ON the surface (found by raycasting the cookie shape), counter-scaled so they keep their shape
       const probe = new THREE.Mesh(geo); probe.updateMatrixWorld();
-      const n = Math.round(7 + dough.chips * 9);
-      for (let i = 0; i < n; i++) {
-        const th = Math.random() * Math.PI * 2, u = Math.sqrt(Math.random()) * 0.82;
-        const x = Math.cos(th) * u, z = Math.sin(th) * u;
-        RC.set(new THREE.Vector3(x, 3, z), DOWN); const hit = RC.intersectObject(probe)[0];
-        const c = new THREE.Mesh(CHIP_GEO, cm);
-        c.userData.local = new THREE.Vector3(x, hit ? hit.point.y : 0.8, z);
-        c.rotation.set((Math.random() - .5) * .5, Math.random() * 6, (Math.random() - .5) * .5);
-        c.castShadow = true; m.add(c); chipMeshes.push(c);
-      }
+      let budget = 24;
+      bitList.forEach(b => {
+        const spec = BITS[b.k]; if (!spec) return;
+        const n = Math.min(budget, Math.round((spec.base || 4) + b.amt * (spec.per || 8))); budget -= n;
+        for (let i = 0; i < n; i++) {
+          const th = Math.random() * Math.PI * 2, u = Math.sqrt(Math.random()) * (spec.reach || 0.82);
+          const x = Math.cos(th) * u, z = Math.sin(th) * u;
+          RC.set(new THREE.Vector3(x, 3, z), DOWN); const hit = RC.intersectObject(probe)[0];
+          const c = new THREE.Mesh(spec.geo(), bitMat(spec.cols[i % spec.cols.length], spec.rough));
+          c.userData.local = new THREE.Vector3(x, (hit ? hit.point.y : 0.8) - (spec.sink || 0), z); c.userData.melt = !!spec.melt;
+          c.rotation.set((Math.random() - .5) * (spec.tilt || .5), Math.random() * 6, (Math.random() - .5) * (spec.tilt || .5));
+          c.castShadow = true; m.add(c); chipMeshes.push(c);
+        }
+      });
     }
     return baseItem({kind: 'cookie', mesh: m, mass, r0, base: dough.color.clone(), spread: 0, a: 1, b: 0.85, chipMeshes});
   }
@@ -228,16 +288,22 @@ const SIM = (() => {
       const rx = u.shape === 'round' || u.shape === 'ring' ? Math.hypot(x, z) / u.size : Math.max(Math.abs(x) / ((u.shape === 'loaf' ? u.w : u.size) / 2), Math.abs(z) / ((u.shape === 'loaf' ? u.d : u.size) / 2));
       prof[i] = Math.max(0, 1 - rx * rx);
     } else prof[i] = -1; }
-    const mat = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: dough.dark ? .35 : .7, bumpMap: dough.bump, bumpScale: 0.002, map: dough.confetti || dough.panSpots || TX.mottle()});
+    const col = new Float32Array(p.count * 3), nz = new Float32Array(p.count);
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); let k;
+      if (prof[i] >= 0) { const f = TX.fbm(x * 60 + 2, z * 60, 3); nz[i] = (f - .5) * 0.0025 * Math.min(1, prof[i] * 4); k = (0.8 + 0.2 * Math.min(1, prof[i] * 3.5)) * (0.94 + f * 0.12); }
+      else { k = 0.78 + (TX.fbm(x * 40, p.getY(i) * 8 + z * 40, 2) - .5) * 0.1; }
+      col[i * 3] = k; col[i * 3 + 1] = k * 0.96; col[i * 3 + 2] = k * 0.92; }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const mat = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: dough.dark ? .3 : .7, bumpMap: dough.dark ? TX.lumps(.05, 2) : dough.bump, bumpScale: dough.dark ? 0.003 : 0.002, map: dough.confetti || dough.panSpots || TX.mottle(), vertexColors: true});
     const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true;
-    m.userData.prof = prof; m.userData.y0 = Float32Array.from({length: p.count}, (_, i) => p.getY(i));
+    m.userData.prof = prof; m.userData.nz = nz; m.userData.y0 = Float32Array.from({length: p.count}, (_, i) => p.getY(i));
     const it = baseItem({kind: 'pan', mesh: m, depth: depthCm, h: depthCm / 100, dome: 0, rise: 0, base: dough.color.clone()});
     setPanShape(it, depthCm / 100, 0);
     return it;
   }
   function setPanShape(it, h, dome) {
-    const m = it.mesh, p = m.geometry.attributes.position, prof = m.userData.prof, y0 = m.userData.y0;
-    for (let i = 0; i < p.count; i++) p.setY(i, prof[i] < 0 ? y0[i] * h : h + prof[i] * dome);
+    const m = it.mesh, p = m.geometry.attributes.position, prof = m.userData.prof, y0 = m.userData.y0, nz = m.userData.nz;
+    for (let i = 0; i < p.count; i++) p.setY(i, prof[i] < 0 ? y0[i] * h : h + prof[i] * dome + (nz ? nz[i] : 0));
     p.needsUpdate = true; m.geometry.computeVertexNormals();
   }
 
@@ -246,7 +312,11 @@ const SIM = (() => {
     const top = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .6});
     const bot = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .6});
     const side = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .7});
-    const g = new THREE.CylinderGeometry(r, r * 0.97, 0.008, 40, 1);
+    const g = new THREE.CylinderGeometry(r, r * 0.97, 0.008, 56, 4), gp = g.attributes.position;
+    for (let i = 0; i < gp.count; i++) { const x = gp.getX(i), y = gp.getY(i), z = gp.getZ(i), t = y / 0.004, a = Math.atan2(z, x);
+      const f = (1 - 0.07 * Math.pow(Math.abs(t), 2.2)) * (1 + (TX.fbm(Math.cos(a) * 3 + 9, Math.sin(a) * 3, 2) - .5) * 0.06);
+      gp.setXYZ(i, x * f, y + (Math.abs(t) < 0.99 ? 0 : (t > 0 ? 1 : -1) * 0) , z * f); }
+    g.computeVertexNormals();
     const m = new THREE.Mesh(g, [side, top, bot]); m.castShadow = m.receiveShadow = true;
     // bubbles
     const bub = new THREE.Group(); m.add(bub);
@@ -349,7 +419,7 @@ const SIM = (() => {
       it.mesh.material.bumpScale = 0.003 + s * 0.004;
       it.mesh.material.roughness = 0.55 + s * 0.27;
       if (it.chipMeshes) { const sc = it.mesh.scale, melt = 1 + s * 0.12;
-        for (const c of it.chipMeshes) { c.position.copy(c.userData.local); c.scale.set(melt / sc.x, (2 - melt) / sc.y, melt / sc.z); } }
+        for (const c of it.chipMeshes) { const mt = c.userData.melt === false ? 1 : melt; c.position.copy(c.userData.local); c.scale.set(mt / sc.x, (2 - mt) / sc.y, mt / sc.z); } }
       if (it.coat === 'powdered') it.mesh.material.color.lerp(COAT_P, 0.55 - s * 0.15);
       else if (it.coat === 'cinsugar') it.mesh.material.color.lerp(COAT_C, 0.3);
       else if (it.coat === 'sugar') { it.mesh.material.color.lerp(COAT_P, 0.14); it.mesh.material.roughness = .45; }
@@ -425,7 +495,7 @@ const SIM = (() => {
       y += 0.42 * H * k * (1 - zr * zr) * (1 - Math.pow(Math.abs(xr), 4));
       x *= sx; z *= sz; y += n;
       p.setXYZ(i, x, y, z);
-      const c = k > 0 ? 1 - 0.24 * k : 1.04; col[i * 3] = c; col[i * 3 + 1] = c * 0.98; col[i * 3 + 2] = c * 0.95;
+      const c = (k > 0 ? 1 - 0.24 * k : 1.04) * (0.93 + TX.fbm(x * 50, z * 50 + y * 30, 2) * 0.14); col[i * 3] = c; col[i * 3 + 1] = c * 0.98; col[i * 3 + 2] = c * 0.95;
     }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
     const mat = new THREE.MeshStandardMaterial({color: dough.color.clone(), roughness: .62, bumpMap: dough.bump, bumpScale: 0.002, map: TX.mottle(), vertexColors: true});

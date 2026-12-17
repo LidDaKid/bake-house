@@ -197,6 +197,9 @@
   $('btnUnits').onclick = () => { metric = !metric; $('btnUnits').textContent = metric ? 'Metric' : 'US';
     try { localStorage.setItem('bakehouse-units', metric ? 'metric' : 'us'); } catch (e) {}
     if (S) { buildRecipeCard(); updateRecipeCard(); renderActions(); renderReadouts(); } };
+  $('btnMusic').textContent = SFX.musicOn ? 'Music on' : 'Music off';
+  $('btnMusic').onclick = () => { SFX.setMusic(!SFX.musicOn); $('btnMusic').textContent = SFX.musicOn ? 'Music on' : 'Music off'; };
+  addEventListener('pointerdown', () => SFX.startMusic(), {once: true});
   $('btnSound').textContent = SFX.muted ? 'Sound off' : 'Sound on';
   $('btnSound').onclick = () => { SFX.setMuted(!SFX.muted); $('btnSound').textContent = SFX.muted ? 'Sound off' : 'Sound on'; };
   $('btnMenu').onclick = () => toMenu();
@@ -287,6 +290,22 @@
     else if (S.phase === 'prep' || S.phase === 'method') {
       h += `<div class="ro"><span class="lbl">Scale</span><b class="lcd">${scaleStr()}</b></div>`;
       if (total() > 0) { h += ro('Mixed', Math.round(S.mix * 100) + '%') + meter(S.mix); }
+      const R0 = S.recipe;
+      if ((S.grams.butter || 0) > 0 && R0.butter) { const want = R0.butter === 'melted' ? 'melted' : 'soft', bs = S.butterState || 'soft';
+        h += ro('Butter', `<b style="color:${bs === want ? 'var(--good)' : 'var(--bad)'}">${{cold: 'Cold', soft: 'Softened', melted: 'Melted'}[bs]}</b>`); }
+      if (R0.cream && !S.free && (S.grams.butter || 0) > 0) {
+        const c = S.creamStrokes, lbl = c < 4 ? 'Grainy' : c < 10 ? 'Smooshed' : c < 18 ? 'Getting creamy' : 'Light + fluffy';
+        h += ro(S.creamClosed ? 'Creamed' : 'Creaming', `<b style="color:${c >= 18 ? 'var(--good)' : c >= 8 ? 'var(--warn)' : 'var(--bad)'}">${lbl}</b>`) + meter(c / 18, c >= 18 ? 'var(--good)' : 'var(--warn)'); }
+      if (S.flourIn && R0.gluten && !R0.noMix && !S.free) {
+        const G0 = R0.gluten, gl = S.gluten / G0; let lbl, col;
+        if (R0.lumpy) { if (S.mix < 0.5) [lbl, col] = ['Dry flour pockets', 'var(--warn)']; else if (gl <= 1.6) [lbl, col] = ['Lumpy, perfect', 'var(--good)']; else [lbl, col] = ['Overmixed', 'var(--bad)']; }
+        else if (gl > 1.7) [lbl, col] = ['Overmixed, tough', 'var(--bad)'];
+        else if (gl > 1.25) [lbl, col] = ['Getting overmixed', 'var(--bad)'];
+        else if (S.mix < 0.72) [lbl, col] = ['Floury streaks', 'var(--warn)'];
+        else if (S.mix < 0.85) [lbl, col] = ['Almost mixed', 'var(--warn)'];
+        else [lbl, col] = ['Just combined', 'var(--good)'];
+        h += ro('Batter', `<b style="color:${col}">${lbl}</b>`) + meter(Math.min(1, gl / 1.8), col); }
+      if (R0.cheesecake && S.grams.egg) { const e = S.eggStrokes || 0; h += ro('Eggs', `<b style="color:${e > 30 ? 'var(--bad)' : 'var(--good)'}">${e > 30 ? 'Overbeaten' : 'Gently mixed'}</b>`); }
       if (S.tool) h += ro('Tool', {whisk: 'Whisk', spatula: 'Spatula', mixer: 'Hand mixer'}[S.tool]);
       if (S.recipe.method === 'macaron' && S.grams.egg_whites) { if (!S.grams.almond_flour) { const w = S.whip || 0; h += ro('Meringue', w < 4 ? 'Foamy' : w < 10 ? 'Soft peaks' : w <= 40 ? 'Stiff peaks' : 'Overwhipped'); }
         else { const f = S.fold || 0; h += ro('Batter', f < 15 ? 'Stiff + lumpy' : f < 25 ? 'Thick' : f <= 75 ? 'Flows like lava' : 'Runny'); } }
@@ -445,6 +464,10 @@
     const nonCream = !['butter', 'sugar', 'brown_sugar', 'peanut_butter', 'powdered_sugar'].includes(id);
     S.grams[id] = (S.grams[id] || 0) + g;
     if (id === 'flour' || id === 'cocoa') S.flourIn = true;
+    if (id === 'butter' && !quiet && S.recipe.butter && !S.free) { const want = S.recipe.butter === 'melted' ? 'melted' : 'soft', bs = S.butterState || 'soft';
+      if (bs !== want) toast(`That butter is ${bs}! This recipe wants it ${want === 'soft' ? 'softened' : 'melted'}. Pick that when you grab it`, 4200); }
+    if (nonCream && !S.creamClosed && S.recipe.cream && !S.free && !quiet && S.creamStrokes < 18)
+      toast((S.grams.butter || 0) > 0 ? 'Wait! You didn’t cream the butter + sugar yet. Dump bowl to redo it' : 'Heads up: butter + sugar go in FIRST so you can cream them', 4200);
     if (nonCream) S.creamClosed = true;
     // dilute mix
     if (before > 0) S.mix = S.mix * (before / (before + g * 1.2)); else S.mix = 1;
@@ -467,7 +490,7 @@
   }
   function tare() { S.tareOff = total(); toast(metric ? '0 g' : '0.0 oz', 900); SFX.click(); renderReadouts(); }
   function dumpBowl() {
-    S.grams = {}; S.order = []; S.mix = 1; S.gluten = 0; S.creamStrokes = 0; S.totalStrokes = 0; S.flourIn = false; S.creamClosed = false; S.shell = false; S.tareOff = 0;
+    S.warnOver = S.warnDone = S.warnCream = S.warnEgg = false; S.grams = {}; S.order = []; S.mix = 1; S.gluten = 0; S.creamStrokes = 0; S.totalStrokes = 0; S.flourIn = false; S.creamClosed = false; S.shell = false; S.tareOff = 0;
     S.blobs.forEach(b => R.blobs.remove(b.mesh)); S.blobs = [];
     contentsDirty = true; toast('Fresh start'); renderAll();
   }
@@ -552,6 +575,15 @@
       S.creamStrokes += amount * k * (S.tool === 'mixer' ? 1.6 : S.tool === 'whisk' ? 0.4 : 1);
     }
     if (S.flourIn) S.gluten += amount * (S.tool === 'mixer' ? 1.6 : 1) * clamp(wet, 0.3, 1.5);
+    { const R0 = S.recipe, G0 = R0.gluten;
+      if (G0 && S.flourIn && !R0.noMix && !S.free) {
+        const lim = R0.lumpy ? 1.6 : 1.25;
+        if (S.gluten > G0 * lim && !S.warnOver) { S.warnOver = true; toast('Stop mixing! Any more and it gets tough', 3000); SFX.timer(); }
+        if (!R0.lumpy && S.mix >= 0.85 && S.gluten <= G0 && !S.warnDone) { S.warnDone = true; toast('Just combined, you can stop', 2000); }
+        if (R0.lumpy && S.mix >= 0.5 && !S.warnDone) { S.warnDone = true; toast('A few lumps = fluffy. Stop here', 2400); }
+      }
+      if (!S.creamClosed && R0.cream && (S.grams.butter || 0) > 0 && S.creamStrokes >= 18 && !S.warnCream) { S.warnCream = true; toast('Light + fluffy! Creamed', 2000); SFX.ding(); }
+      if (R0.cheesecake && (S.eggStrokes || 0) > 30 && !S.warnEgg) { S.warnEgg = true; toast('Easy! Beating the eggs too much makes it crack', 3000); } }
     if (S.grams.egg) S.eggStrokes = (S.eggStrokes || 0) + amount * (S.tool === 'mixer' ? 2 : 1);
     if (S.recipe && S.recipe.method === 'macaron') { if (!S.grams.almond_flour && S.grams.egg_whites) S.whip = (S.whip || 0) + amount * (S.tool === 'mixer' ? 1 : S.tool === 'whisk' ? 0.35 : 0.08);
       else if (S.grams.almond_flour) S.fold = (S.fold || 0) + amount * (S.tool === 'spatula' ? 1 : S.tool === 'whisk' ? 2.5 : 5); }
@@ -586,7 +618,10 @@
     const dark = g.cocoa / Math.max(1, g.flour) > 0.15 || (S.grams.molasses || 0) / Math.max(1, g.flour) > 0.25;
     if (S.grams.gel_colors) col.lerp(new THREE.Color(1, 1, 1), 0.8); // tinted doughs: let the pastels show true
     const ch = (S.grams.chips || 0) + (S.grams.white_chips || 0);
-    dough = {color: col, bump: TX.lumps(.07, 1), chips: ch ? clamp(ch / Math.max(1, g.flour) / 1.2, .2, 2) : 0, dark,
+    const bits = [];
+    ['chips', 'white_chips', 'oats', 'pecans', 'coconut', 'candies', 'sprinkles', 'peppermint', 'cherries', 'marshmallows', 'rice_cereal', 'graham'].forEach(k => {
+      const gr = S.grams[k] || 0; if (gr > 0) bits.push({k, amt: clamp(gr / Math.max(1, g.flour) / 1.2, .2, 2)}); });
+    dough = {color: col, bits, bump: TX.lumps(.07, 1), chips: ch ? clamp(ch / Math.max(1, g.flour) / 1.2, .2, 2) : 0, dark,
       chipColor: (S.grams.white_chips || 0) > (S.grams.chips || 0) ? 0xf3e9d2 : 0x2a170c, confetti: S.grams.sprinkles ? confettiTex() : null, marble: S.grams.gel_colors ? TX.pastelSwirl() : null,
       pancakeBits: S.grams.blueberries ? {color: 0x2e2a5e, n: 9, r: 0.0045} : (S.grams.chips || S.grams.white_chips) ? {color: (S.grams.white_chips || 0) > (S.grams.chips || 0) ? 0xf3e9d2 : 0x2a170c, n: 10, r: 0.003} : null,
       panSpots: S.grams.blueberries ? TX.spots(['#3a2f6e', '#4b3f8a', '#2e2550', '#5b3a78'], 40, 13, 11, true)
@@ -1104,8 +1139,9 @@
     } else if (m === 'cutout') {
       add(grp(null, btn(S.chilled ? 'Chilled' : 'Chill 1 hr', () => { if (S.chilled) return; S.chilled = true; S.clock += 3600; SFX.door(true); toast('Chilled — nice and firm'); renderActions(); }, S.chilled ? 'on' : '')));
       add(grp(null, btn(S.dusted ? 'Dusted' : 'Dust flour', () => { S.dusted = true; R.dust.material.opacity = .85; renderActions(); }, S.dusted ? 'on' : '')));
-      add(grp('Cutter', [['gingerbread', 'Person'], ['unicorn', 'Unicorn'], ['star', 'Star'], ['tree', 'Tree'], ['heart', 'Heart'], ['circle', 'Circle'], ['flower', 'Flower'], ['handpie', 'Half moon'], ['croissant', 'Crescent']]
-        .map(([k, l]) => btn(l, () => { S.cutter = k; S.tool = 'cutter'; renderActions(); }, S.cutter === k && S.tool === 'cutter' ? 'on' : ''))));
+      const cutBtn = ([k, l]) => btn(l, () => { S.cutter = k; S.tool = 'cutter'; renderActions(); }, S.cutter === k && S.tool === 'cutter' ? 'on' : '');
+      add(grp('Cutter', [['circle', 'Circle'], ['heart', 'Heart'], ['star', 'Star'], ['flower', 'Flower'], ['unicorn', 'Unicorn'], ['butterfly', 'Butterfly'], ['cat', 'Cat'], ['bat', 'Bat'], ['moon', 'Moon'], ['handpie', 'Half moon'], ['gift_tag', 'Tag']].map(cutBtn)));
+      add(grp('Christmas', [['gingerbread', 'Gingerbread'], ['tree', 'Tree'], ['snowflake', 'Snowflake'], ['candycane', 'Candy cane'], ['stocking', 'Stocking'], ['ornament', 'Ornament'], ['snowman', 'Snowman'], ['mitten', 'Mitten'], ['bell', 'Bell'], ['present', 'Present'], ['holly', 'Holly'], ['house', 'House'], ['reindeer', 'Reindeer'], ['angel', 'Angel']].map(cutBtn)));
       if (S.recipe.laminate) add(grp(null, btn('Fold in butter (' + S.folds + '/3)', () => { if (S.folds < 3) { S.folds++; SFX.thud(); toast(S.folds === 3 ? 'Flaky layers locked in' : 'Folded'); renderActions(); } }, S.folds >= 3 ? 'on' : '')));
       add(grp(null, btn('Rolling pin', () => { S.tool = 'pin'; renderActions(); }, S.tool === 'pin' ? 'on' : '')));
       add(grp(null, btn('Move to tray', moveToTray, 'primary', {disabled: !S.cuts.length})));
@@ -1406,8 +1442,24 @@
     SFX.sprinkle(); renderActions();
   }
   // ----- hands-on 3D decorating -----
-  const DECO_COLORS = [['White', '#ffffff'], ['Pink', '#f4a6c0'], ['Red', '#d6303a'], ['Green', '#2e8b57'], ['Blue', '#7fc4f0'],
-    ['Purple', '#b07ae0'], ['Yellow', '#f6d24a'], ['Black', '#2b1d22'], ['Oxblood', '#7a1f2e'], ['Chocolate', '#5b3420']];
+  const DECO_COLORS = [['White', '#ffffff'], ['Baby pink', '#f8c8d8'], ['Pink', '#f4a6c0'], ['Hot pink', '#e8478a'], ['Red', '#d6303a'], ['Oxblood', '#7a1f2e'],
+    ['Peach', '#f8c0a0'], ['Orange', '#f08a30'], ['Yellow', '#f6d24a'], ['Mint', '#a8e6c8'], ['Green', '#2e8b57'], ['Teal', '#2aa0a0'],
+    ['Sky', '#bfe3f8'], ['Blue', '#4a8ad8'], ['Lavender', '#cdb4f0'], ['Purple', '#8a4ad0'], ['Brown', '#8a5a3a'], ['Chocolate', '#5b3420'],
+    ['Gray', '#9a9498'], ['Black', '#2b1d22'], ['Gold', '#d4a838'], ['Silver', '#c8ccd2']];
+  const METALLIC = {'#d4a838': 1, '#c8ccd2': 1};
+  const decoMat = (c, rough = .35) => new THREE.MeshStandardMaterial({color: c, roughness: METALLIC[c] ? .22 : rough, metalness: METALLIC[c] ? .85 : 0});
+  const SPR_SETS = {rainbow: ['#ff4d6d', '#ffd24a', '#5ad18a', '#6ab8ff', '#ffffff', '#ff9ad0', '#b07ae0'], christmas: ['#d6303a', '#2e8b57', '#ffffff', '#d6303a', '#2e8b57'],
+    pastel: ['#f8c8d8', '#bfe3f8', '#a8e6c8', '#fbe7a0', '#cdb4f0'], chocolate: ['#3a2014', '#5b3420', '#2a170c'], spooky: ['#1a1214', '#7a1f2e', '#8a4ad0', '#f08a30'],
+    gold: ['#d4a838', '#f0d070', '#ffffff']};
+  const SPR_SHAPES = {jimmies: () => new THREE.BoxGeometry(0.0045, 0.0013, 0.0013), nonpareils: () => new THREE.SphereGeometry(0.0008, 6, 4), sanding: () => new THREE.BoxGeometry(0.0009, 0.0009, 0.0009),
+    confetti: () => new THREE.CylinderGeometry(0.0016, 0.0016, 0.0005, 10)};
+  const _sprGeo = {}; const sprGeo = k => _sprGeo[k] || (_sprGeo[k] = SPR_SHAPES[k]());
+  const shapeGeo = (() => { const c = {}; return k => { if (c[k]) return c[k]; const sh = new THREE.Shape();
+    if (k === 'star') { for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.4 : 1; i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); } }
+    else if (k === 'heart') { sh.moveTo(0, -1); sh.bezierCurveTo(-.3, -.7, -1.1, -.2, -1, .4); sh.bezierCurveTo(-.9, 1, -.2, 1, 0, .45); sh.bezierCurveTo(.2, 1, .9, 1, 1, .4); sh.bezierCurveTo(1.1, -.2, .3, -.7, 0, -1); }
+    else if (k === 'snowflake') { for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, r = i % 2 ? 0.3 : 1; i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); } }
+    const g = new THREE.ExtrudeGeometry(sh, {depth: 0.35, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.1, bevelSegments: 2}); g.rotateX(-Math.PI / 2); g.scale(0.0035, 0.0035, 0.0035); return c[k] = g; }; })();
+
   const SPR_COLS = ['#ff4d6d', '#ffd24a', '#5ad18a', '#6ab8ff', '#ffffff', '#ff9ad0', '#b07ae0'];
   const BEAD_GEO = new THREE.SphereGeometry(1, 8, 6), SPR_GEO = new THREE.BoxGeometry(0.0045, 0.0013, 0.0013);
   const UP = new THREE.Vector3(0, 1, 0), dray = new THREE.Raycaster();
@@ -1435,9 +1487,12 @@
   }
   function decoActions(add) {
     const D = S.deco;
-    add(grp('Tool', [['icing', 'Icing'], ['sprinkles', 'Sprinkles'], ['pearls', 'Pearls'], ['swirl', 'Frosting swirl']].map(([k, l]) => btn(l, () => { D.tool = k; renderActions(); }, D.tool === k ? 'on' : ''))));
-    if (D.tool === 'icing') add(grp('Tip', btn('Thin', () => { D.tip = 'thin'; renderActions(); }, D.tip === 'thin' ? 'on' : ''), btn('Thick', () => { D.tip = 'thick'; renderActions(); }, D.tip === 'thick' ? 'on' : '')));
-    if (D.tool !== 'sprinkles') add(grp('Color', DECO_COLORS.map(([l, c]) => { const b = btn(l, () => { D.color = c; renderActions(); }, D.color === c ? 'on' : ''); b.style.boxShadow = `inset 7px 0 0 ${c}`; return b; })));
+    add(grp('Tool', [['icing', 'Icing'], ['flood', 'Flood'], ['dots', 'Dots'], ['sprinkles', 'Sprinkles'], ['pearls', 'Pearls'], ['candies', 'Candies'], ['stars', 'Stars'], ['hearts', 'Hearts'], ['flakes', 'Snowflakes'], ['swirl', 'Frosting swirl'], ['rosette', 'Rosette']].map(([k, l]) => btn(l, () => { D.tool = k; renderActions(); }, D.tool === k ? 'on' : ''))));
+    D.tip = D.tip || 'thin'; D.sprSet = D.sprSet || 'rainbow'; D.sprShape = D.sprShape || 'jimmies';
+    if (D.tool === 'icing') add(grp('Tip', [['fine', 'Fine'], ['thin', 'Thin'], ['thick', 'Thick']].map(([k, l]) => btn(l, () => { D.tip = k; renderActions(); }, D.tip === k ? 'on' : ''))));
+    if (D.tool === 'sprinkles') { add(grp('Kind', [['jimmies', 'Jimmies'], ['nonpareils', 'Nonpareils'], ['sanding', 'Sanding sugar'], ['confetti', 'Confetti']].map(([k, l]) => btn(l, () => { D.sprShape = k; renderActions(); }, D.sprShape === k ? 'on' : ''))));
+      add(grp('Mix', [['rainbow', 'Rainbow'], ['christmas', 'Christmas'], ['pastel', 'Pastel'], ['chocolate', 'Chocolate'], ['gold', 'Gold'], ['spooky', 'Spooky']].map(([k, l]) => btn(l, () => { D.sprSet = k; renderActions(); }, D.sprSet === k ? 'on' : '')))); }
+    if (D.tool !== 'sprinkles' && D.tool !== 'candies') add(grp('Color', DECO_COLORS.map(([l, c]) => { const b = btn('', () => { D.color = c; renderActions(); }, 'sw' + (D.color === c ? ' on' : '')); b.title = l; b.style.background = METALLIC[c] ? `linear-gradient(135deg, ${c}, #fff8, ${c})` : c; return b; })));
     add(grp(null, btn('Closer', () => { D.zoom = Math.max(0.45, D.zoom * 0.75); decoView(); }), btn('Wider', () => { D.zoom = Math.min(2, D.zoom / 0.75); decoView(); })));
     add(grp(null, btn('Undo', decoUndo, '', {disabled: !D.history.length}), btn('Done', decoDone, 'primary')));
   }
@@ -1450,15 +1505,16 @@
   }
   function newStroke(kind) {
     const D = S.deco, cap = 600;
-    const im = kind === 'icing' ? new THREE.InstancedMesh(BEAD_GEO, new THREE.MeshStandardMaterial({color: D.color, roughness: .35}), cap)
-      : new THREE.InstancedMesh(SPR_GEO, new THREE.MeshStandardMaterial({roughness: .4}), cap);
+    const shiny = D.sprShape === 'sanding';
+    const im = kind === 'icing' ? new THREE.InstancedMesh(BEAD_GEO, decoMat(D.color, D.tool === 'flood' ? .18 : .35), cap)
+      : new THREE.InstancedMesh(sprGeo(D.sprShape || 'jimmies'), new THREE.MeshStandardMaterial({roughness: shiny ? .15 : .4, metalness: shiny ? .35 : 0}), cap);
     im.count = 0; im.castShadow = true; im.frustumCulled = false; decoGroup().add(im); D.history.push(im);
     D.stroke = {im, kind, n: 0, cap, last: null}; return D.stroke;
   }
   const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _sc = new THREE.Vector3(), _col = new THREE.Color();
   function addBead(st, p, n, r) {
     if (st.n >= st.cap) st = newStroke('icing');
-    _q.setFromUnitVectors(UP, n); _sc.set(r, r * 0.75, r);
+    _q.setFromUnitVectors(UP, n); _sc.set(r, r * (S.deco.tool === 'flood' ? 0.22 : 0.75), r);
     _m4.compose(p.clone().addScaledVector(n, r * 0.4), _q, _sc); st.im.setMatrixAt(st.n++, _m4); st.im.count = st.n; st.im.instanceMatrix.needsUpdate = true;
     return st;
   }
@@ -1466,28 +1522,33 @@
     const t1 = new THREE.Vector3().crossVectors(n, Math.abs(n.y) > .9 ? new THREE.Vector3(1, 0, 0) : UP).normalize(), t2 = new THREE.Vector3().crossVectors(n, t1);
     for (let i = 0; i < 4; i++) {
       if (st.n >= st.cap) st = newStroke('sprinkles');
-      const a = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * 0.007;
+      const a = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * 0.007, set = SPR_SETS[S.deco.sprSet] || SPR_COLS;
       const q = p.clone().addScaledVector(t1, Math.cos(a) * rr).addScaledVector(t2, Math.sin(a) * rr).addScaledVector(n, 0.0012);
       _q.setFromUnitVectors(UP, n); _q2.setFromAxisAngle(UP, Math.random() * 6.283); _q.multiply(_q2);
-      _m4.compose(q, _q, _sc.set(1, 1, 1)); st.im.setMatrixAt(st.n, _m4); st.im.setColorAt(st.n, _col.set(SPR_COLS[(Math.random() * SPR_COLS.length) | 0])); st.n++;
+      _m4.compose(q, _q, _sc.set(1, 1, 1)); st.im.setMatrixAt(st.n, _m4); st.im.setColorAt(st.n, _col.set(set[(Math.random() * set.length) | 0])); st.n++;
     }
     st.im.count = st.n; st.im.instanceMatrix.needsUpdate = true; if (st.im.instanceColor) st.im.instanceColor.needsUpdate = true;
     return st;
   }
   function decoDown(e) {
     const D = S.deco, hit = decoHit(e); D.down = true; D.stroke = null; if (!hit) return;
-    if (D.tool === 'pearls') {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(0.0026, 14, 10), new THREE.MeshStandardMaterial({color: D.color, roughness: .15, metalness: .25}));
-      m.position.copy(hit.p).addScaledVector(hit.n, 0.0016); m.castShadow = true; decoGroup().add(m); D.history.push(m); SFX.click(); renderActions(); return;
-    }
+    const place = (m, lift) => { m.position.copy(hit.p).addScaledVector(hit.n, lift); m.quaternion.setFromUnitVectors(UP, hit.n); m.rotateY(Math.random() * 6.28); m.castShadow = true; decoGroup().add(m); D.history.push(m); SFX.click(); renderActions(); };
+    if (D.tool === 'pearls') { const m = new THREE.Mesh(new THREE.SphereGeometry(0.0026, 14, 10), new THREE.MeshPhysicalMaterial({color: D.color, roughness: .12, metalness: METALLIC[D.color] ? .9 : .25, clearcoat: 1})); place(m, 0.0016); return; }
+    if (D.tool === 'dots') { const m = new THREE.Mesh(new THREE.SphereGeometry(0.0034, 14, 8), decoMat(D.color, .3)); m.scale.y = 0.35; place(m, 0.0006); return; }
+    if (D.tool === 'candies') { const cs = ['#d8262e', '#1f5fbf', '#2e9a3e', '#f2c41a', '#e8701a', '#5a3018'], m = new THREE.Mesh(new THREE.SphereGeometry(0.0056, 14, 8), new THREE.MeshPhysicalMaterial({color: cs[(Math.random() * cs.length) | 0], roughness: .2, clearcoat: 1})); m.scale.y = 0.45; place(m, 0.0018); return; }
+    if (D.tool === 'stars' || D.tool === 'hearts' || D.tool === 'flakes') { const m = new THREE.Mesh(shapeGeo({stars: 'star', hearts: 'heart', flakes: 'snowflake'}[D.tool]), decoMat(D.color, .3)); place(m, 0.0004); return; }
+    if (D.tool === 'rosette') { const pts = []; for (let k = 0; k <= 70; k++) { const t = k / 70, a = t * Math.PI * 4.5, r = 0.0075 * (1 - t * 0.75); pts.push(new THREE.Vector3(Math.cos(a) * r, t * 0.006, Math.sin(a) * r)); }
+      const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 140, 0.0022, 8, false), p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)); p.setY(i, p.getY(i) + Math.sin(i * 0.9) * 0.0003); } g.computeVertexNormals();
+      const m = new THREE.Mesh(g, decoMat(D.color, .45)); m.userData.decoTarget = true; D.targets.push(m); place(m, 0.0004); return; }
     if (D.tool === 'swirl') {
       const m = new THREE.Mesh(swirlGeo(), new THREE.MeshStandardMaterial({color: D.color, roughness: .5}));
       const big = S.method === 'muffin' || S.method === 'pan' || S.method === 'loaf';
       m.scale.setScalar(big ? 1 : 0.62); m.position.copy(hit.p).y -= 0.002; m.rotation.y = Math.random() * 6; m.castShadow = true; m.userData.decoTarget = true;
       decoGroup().add(m); D.history.push(m); D.targets.push(m); SFX.batter(); renderActions(); return;
     }
-    const st = newStroke(D.tool);
-    if (D.tool === 'icing') { st.last = {p: hit.p.clone(), n: hit.n.clone()}; D.stroke = addBead(st, hit.p, hit.n, D.tip === 'thin' ? 0.0016 : 0.0028); }
+    const st = newStroke(D.tool === 'flood' ? 'icing' : D.tool);
+    if (D.tool === 'icing' || D.tool === 'flood') { st.last = {p: hit.p.clone(), n: hit.n.clone()}; D.stroke = addBead(st, hit.p, hit.n, beadR()); }
     else { D.stroke = addSprinkles(st, hit.p, hit.n); D.sprT = performance.now(); SFX.sprinkle(); }
     renderActions();
   }
@@ -1495,7 +1556,7 @@
     const D = S.deco; if (!D.down || !D.stroke) return;
     const hit = decoHit(e); if (!hit) { if (D.stroke.kind === 'icing') D.stroke.last = null; return; }
     if (D.stroke.kind === 'icing') {
-      const r = D.tip === 'thin' ? 0.0016 : 0.0028, sp = r * 0.7;
+      const r = beadR(), sp = r * (D.tool === 'flood' ? 0.45 : 0.7);
       let st = D.stroke;
       if (!st.last) { st.last = {p: hit.p.clone(), n: hit.n.clone()}; D.stroke = addBead(st, hit.p, hit.n, r); return; }
       const dist = st.last.p.distanceTo(hit.p); if (dist < sp) return;
@@ -1507,6 +1568,7 @@
       D.stroke = addSprinkles(D.stroke, hit.p, hit.n); SFX.sprinkle();
     }
   }
+  function beadR() { const D = S.deco; return D.tool === 'flood' ? 0.0055 : D.tip === 'fine' ? 0.001 : D.tip === 'thin' ? 0.0016 : 0.0028; }
   function decoUp() { if (S && S.deco) { S.deco.down = false; S.deco.stroke = null; } }
   function decoUndo() {
     const D = S.deco, o = D.history.pop(); if (!o) return;
@@ -2248,7 +2310,20 @@
     $('resVerdict').textContent = VERDICTS.find(v => r.stars >= v[0])[1];
     $('resBars').innerHTML = Object.entries(r.scores).map(([k, v]) => `<div class="bar"><span>${k}</span><div class="meter"><i style="width:${Math.round(v * 100)}%;background:${v > .8 ? 'var(--good)' : v > .5 ? 'var(--warn)' : 'var(--bad)'}"></i></div><em>${Math.round(v * 100)}</em></div>`).join('');
     const notes = r.notes.slice().sort((a, b) => (a.good === b.good ? 0 : a.good ? 1 : -1));
-    $('resNotes').innerHTML = notes.map(n => `<li class="${n.good ? 'good' : 'bad'}">${n.t}</li>`).join('');
+    const TIPS = [
+      ['Skipped creaming', 'Add only the butter + sugar first, beat with the hand mixer until Creaming says Light + fluffy, then add the rest'],
+      ['Could’ve creamed', 'Keep beating the butter + sugar until Creaming says Light + fluffy before anything else goes in'],
+      ['Cold butter', 'Pick Softened when you grab the butter'], ['Melted butter', 'Pick Softened when you grab the butter'],
+      ['Butter should’ve', 'Pick Melted when you grab the butter'],
+      ['Streaks of unmixed', 'Keep stirring until Batter says Just combined'], ['Not fully mixed', 'A few more stirs, until Batter says Just combined'], ['Not mixed enough', 'Keep stirring until it says Just combined'],
+      ['Pockets of dry flour', 'Stir until the dry flour is gone, lumps are fine'],
+      ['Overmixed', 'Once the flour is in, use the spatula and stop as soon as Batter says Just combined'], ['A little overmixed', 'Stop right when Batter says Just combined'],
+      ['Crunchy… that’s eggshell', 'Hit Fish out shell after cracking'], ['Stuck to the pan', 'Grease the pan before the batter goes in'],
+      ['Oven wasn’t preheated', 'Wait for the oven to beep before loading'], ['Cookies spread into each other', 'Space the dough balls farther apart'],
+      ['Overbeaten', 'Mix gently once the eggs are in, the spatula is safest'], ['Cracked down the middle', 'Use the water bath + don’t overbake'],
+    ];
+    const tipFor = t => { const m = TIPS.find(([k]) => t.startsWith(k)); return m ? `<small class="tip">${m[1]}</small>` : ''; };
+    $('resNotes').innerHTML = notes.map(n => `<li class="${n.good ? 'good' : 'bad'}">${n.t}${n.good ? '' : tipFor(n.t)}</li>`).join('');
     $('btnDecorate').classList.toggle('hidden', S.method === 'meal' && !S.recipe.stove);
     $('btnSlice').classList.toggle('hidden', !sliceKind() || !!S.sliced);
     $('results').classList.remove('hidden');

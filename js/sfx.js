@@ -35,6 +35,49 @@ const SFX = (() => {
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
     o.connect(g).connect(master); o.start(t); o.stop(t + a + d + .05);
   }
+  // ---------- cozy christmas music box (public domain carols) ----------
+  let musicOn = true; try { musicOn = localStorage.getItem('bakehouse-music') !== '0'; } catch (e) {}
+  let mg = null, mTimer = null, songI = 0, noteI = 0, nextT = 0, beatPos = 0;
+  const N = s => s.trim().split(/\s+/).map(t => { const [n, b] = t.split(':'); return [n === 'r' ? null : +n, +b]; });
+  const SONGS = [
+    {bpm: 168, bells: true, n: N('64:1 64:1 64:2 64:1 64:1 64:2 64:1 67:1 60:1.5 62:.5 64:4 65:1 65:1 65:1.5 65:.5 65:1 64:1 64:1 64:.5 64:.5 64:1 62:1 62:1 64:1 62:2 67:2 64:1 64:1 64:2 64:1 64:1 64:2 64:1 67:1 60:1.5 62:.5 64:4 65:1 65:1 65:1.5 65:.5 65:1 64:1 64:1 64:.5 64:.5 67:1 67:1 65:1 62:1 60:4')},
+    {bpm: 132, n: N('67:1.5 65:.5 64:1 62:1 60:1 62:1 64:1 60:1 62:.5 64:.5 65:.5 62:.5 64:1.5 62:.5 60:1 59:1 60:2 67:1.5 65:.5 64:1 62:1 60:1 62:1 64:1 60:1 62:.5 64:.5 65:.5 62:.5 64:1.5 62:.5 60:1 59:1 60:2 62:1.5 64:.5 65:1 62:1 64:1.5 65:.5 67:1 62:1 64:.5 66:.5 67:1 69:.5 71:.5 72:1 71:1 69:1 67:2 67:1.5 65:.5 64:1 62:1 60:1 62:1 64:1 60:1 69:.5 69:.5 69:.5 69:.5 67:1.5 65:.5 64:1 62:1 60:2')},
+    {bpm: 150, waltz: true, n: N('62:1 67:1 67:.5 69:.5 67:.5 66:.5 64:1 64:1 64:1 69:1 69:.5 71:.5 69:.5 67:.5 66:1 62:1 62:1 71:1 71:.5 72:.5 71:.5 69:.5 67:1 64:1 62:.5 62:.5 64:1 69:1 66:1 67:3')},
+    {bpm: 112, waltz: true, n: N('60:1 65:.75 65:.25 65:1.5 67:.5 69:.75 69:.25 69:1.5 69:.5 67:.5 69:.5 70:1 64:1 67:1 65:1 r:1 72:.5 72:.5 69:.5 74:1.5 72:.5 72:.5 70:.5 70:1.5 70:.5 70:.5 67:.5 72:1.5 70:.5 70:.5 69:.5 69:2')},
+  ];
+  const mf = m => 440 * Math.pow(2, (m - 69) / 12);
+  function box(m, t, len) {
+    const A = ac, f = mf(m + 12);
+    [[1, .11, 'sine'], [2, .035, 'sine'], [4.02, .012, 'triangle']].forEach(([h, pk, ty]) => {
+      const o = A.createOscillator(), g = A.createGain(); o.type = ty; o.frequency.value = f * h;
+      const d = Math.min(1.6, .5 + len * 1.2) / (h > 1 ? 2 : 1);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(pk, t + .006); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g).connect(mg); o.start(t); o.stop(t + d + .05); });
+  }
+  function bass(m, t, len) { const A = ac, o = A.createOscillator(), g = A.createGain(); o.type = 'triangle'; o.frequency.value = mf(m - 24);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(.06, t + .02); g.gain.exponentialRampToValueAtTime(0.0001, t + len * .95); o.connect(g).connect(mg); o.start(t); o.stop(t + len); }
+  function bell(t, pk) { const A = ac, s = A.createBufferSource(); if (!nbuf) noiseSrc(); s.buffer = nbuf; const f = A.createBiquadFilter(), g = A.createGain(); f.type = 'highpass'; f.frequency.value = 7000;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(pk, t + .01); g.gain.exponentialRampToValueAtTime(0.0001, t + .12); s.connect(f).connect(g).connect(mg); s.start(t, Math.random()); s.stop(t + .15); }
+  function schedule() {
+    if (!ac || !musicOn) return;
+    while (nextT < ac.currentTime + 0.5) {
+      const song = SONGS[songI % SONGS.length], sec = 60 / song.bpm;
+      if (noteI >= song.n.length) { songI++; noteI = 0; beatPos = 0; nextT += sec * 3; continue; }
+      const [m, b] = song.n[noteI++], len = b * sec, bar = song.waltz ? 3 : 2;
+      if (m !== null) box(m, nextT, len);
+      if (m !== null && Math.abs(beatPos % bar) < 0.01) bass(m, nextT, Math.min(len * 2, sec * bar));
+      if (song.bells) for (let k = 0; k < b; k += .5) bell(nextT + k * sec, k % 1 ? .025 : .045);
+      beatPos += b; nextT += len;
+    }
+  }
+  function startMusic() {
+    if (!musicOn) return; const A = ctx();
+    if (!mg) { mg = A.createGain(); mg.gain.value = 0.55; mg.connect(master); }
+    if (mTimer) return; songI = (Math.random() * SONGS.length) | 0; noteI = 0; beatPos = 0; nextT = A.currentTime + 0.3;
+    mTimer = setInterval(schedule, 120); schedule();
+  }
+  function stopMusic() { if (mTimer) clearInterval(mTimer); mTimer = null; if (mg) { mg.disconnect(); mg = null; } }
+
   // continuous loops with a level knob
   function loop(build) {
     const A = ctx(), out = A.createGain(); out.gain.value = 0; out.connect(master);
@@ -143,6 +186,9 @@ const SFX = (() => {
     flip() { burst({type: 'bandpass', freq: 600, q: 1, peak: .15, a: .06, d: .12, sweep: 1600}); burst({type: 'lowpass', freq: 600, peak: .35, d: .06, delay: .3}); },
     hiss(v = 1) { burst({type: 'highpass', freq: 3000, peak: .25 * v, a: .01, d: .5}); },
     batter() { burst({type: 'lowpass', freq: 700, q: 1, peak: .3, a: .03, d: .25}); },
+    get musicOn() { return musicOn; },
+    setMusic(on) { musicOn = on; try { localStorage.setItem('bakehouse-music', on ? '1' : '0'); } catch (e) {} if (on) startMusic(); else stopMusic(); },
+    startMusic,
     jingle(stars) {
       const notes = stars >= 4 ? [523, 659, 784, 1047] : stars >= 2.5 ? [523, 659, 784] : [392, 370, 349, 330];
       notes.forEach((f, i) => tone({freq: f, type: 'triangle', peak: .12, d: stars >= 2.5 ? .3 : .45, delay: i * (stars >= 2.5 ? .11 : .22)}));
