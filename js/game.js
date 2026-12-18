@@ -1470,7 +1470,7 @@
   const decoMat = (c, rough = .35) => new THREE.MeshStandardMaterial({color: c, roughness: METALLIC[c] ? .22 : rough, metalness: METALLIC[c] ? .85 : 0});
   const SPR_SETS = {rainbow: ['#ff4d6d', '#ffd24a', '#5ad18a', '#6ab8ff', '#ffffff', '#ff9ad0', '#b07ae0'], christmas: ['#d6303a', '#2e8b57', '#ffffff', '#d6303a', '#2e8b57'],
     pastel: ['#f8c8d8', '#bfe3f8', '#a8e6c8', '#fbe7a0', '#cdb4f0'], chocolate: ['#3a2014', '#5b3420', '#2a170c'], spooky: ['#1a1214', '#7a1f2e', '#8a4ad0', '#f08a30', '#8fd13a'], candycorn: ['#ffffff', '#f6d24a', '#f08a30'], usa: ['#d6303a', '#ffffff', '#2a4fa8'], fall: ['#b5651d', '#f08a30', '#d6a238', '#7a1f2e'], lucky: ['#2e8b57', '#8fd13a', '#ffffff', '#d4a838'], valentine: ['#e8478a', '#f4a6c0', '#d6303a', '#ffffff'], hanukkah: ['#2a4fa8', '#bfe3f8', '#ffffff', '#c8ccd2'],
-    gold: ['#d4a838', '#f0d070', '#ffffff']};
+    gold: ['#d4a838', '#f0d070', '#ffffff'], emo: ['#141014', '#7a1f2e', '#f4a6c0', '#ffffff'], unicorn: ['#f8c8d8', '#cdb4f0', '#bfe3f8', '#a8e6c8', '#fbe7a0', '#ffffff']};
   const SPR_SHAPES = {jimmies: () => new THREE.BoxGeometry(0.0045, 0.0013, 0.0013), nonpareils: () => new THREE.SphereGeometry(0.0008, 6, 4), sanding: () => new THREE.BoxGeometry(0.0009, 0.0009, 0.0009),
     confetti: () => new THREE.CylinderGeometry(0.0016, 0.0016, 0.0005, 10)};
   const _sprGeo = {}; const sprGeo = k => _sprGeo[k] || (_sprGeo[k] = SPR_SHAPES[k]());
@@ -1479,6 +1479,10 @@
     else if (k === 'heart') { sh.moveTo(0, -1); sh.bezierCurveTo(-.3, -.7, -1.1, -.2, -1, .4); sh.bezierCurveTo(-.9, 1, -.2, 1, 0, .45); sh.bezierCurveTo(.2, 1, .9, 1, 1, .4); sh.bezierCurveTo(1.1, -.2, .3, -.7, 0, -1); }
     else if (k === 'bat') { const h = [[0, .35], [.15, .6], [.25, .3], [.6, .55], [1.1, .6], [.95, .1], [.75, .2], [.6, -.15], [.35, 0], [.15, -.45], [0, -.6]]; const pts = h.concat(h.slice(1, -1).reverse().map(([x, y]) => [-x, y])); sh.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(([x, y]) => sh.lineTo(x, y)); }
     else if (k === 'pumpkin') { for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2, r = .8 + .14 * Math.sqrt(Math.abs(Math.sin((a - Math.PI / 2) * 3))); i ? sh.lineTo(Math.cos(a) * r * 1.2, Math.sin(a) * r * .9) : sh.moveTo(Math.cos(a) * r * 1.2, Math.sin(a) * r * .9); } }
+    else if (k === 'flower') { for (let i = 0; i < 60; i++) { const a = i / 60 * Math.PI * 2, r = .5 + .5 * Math.abs(Math.cos(a * 2.5)); i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); } }
+    else if (k === 'moon') { const d = Math.PI / 180; sh.absarc(0, 0, 1, 57.8 * d, 302.2 * d, false); sh.absarc(0.45, 0, 0.85, -84.4 * d, -275.6 * d, true); }
+    else if (k === 'bow') { const pts = [[-.15, .22], [-1, .7], [-.85, 0], [-1, -.7], [-.15, -.22], [.15, -.22], [1, -.7], [.85, 0], [1, .7], [.15, .22]]; sh.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(([x, y]) => sh.lineTo(x, y)); }
+    else if (k === 'leaf') { sh.moveTo(0, -1); sh.quadraticCurveTo(.95, 0, 0, 1); sh.quadraticCurveTo(-.95, 0, 0, -1); }
     else if (k === 'snowflake') { for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, r = i % 2 ? 0.3 : 1; i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); } }
     const g = new THREE.ExtrudeGeometry(sh, {depth: 0.35, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.1, bevelSegments: 2}); g.rotateX(-Math.PI / 2); g.scale(0.0035, 0.0035, 0.0035); return c[k] = g; }; })();
 
@@ -1510,11 +1514,12 @@
   }
   function decoActions(add) {
     const D = S.deco;
-    add(grp('Tool', [['icing', 'Icing'], ['flood', 'Flood'], ['dots', 'Dots'], ['sprinkles', 'Sprinkles'], ['pearls', 'Pearls'], ['candies', 'Candies'], ['stars', 'Stars'], ['hearts', 'Hearts'], ['flakes', 'Snowflakes'], ['eyes', 'Candy eyes'], ['bats', 'Bats'], ['pumpkins', 'Pumpkins'], ['swirl', 'Frosting swirl'], ['rosette', 'Rosette']].map(([k, l]) => btn(l, () => { D.tool = k; renderActions(); }, D.tool === k ? 'on' : ''))));
+    add(grp('Tool', [['icing', 'Icing'], ['fill', 'Fill'], ['flood', 'Flood'], ['dots', 'Dots'], ['sprinkles', 'Sprinkles'], ['pearls', 'Pearls'], ['candies', 'Candies'], ['stars', 'Stars'], ['hearts', 'Hearts'], ['flowers', 'Flowers'], ['moons', 'Moons'], ['bows', 'Bows'], ['leaves', 'Leaves'], ['flakes', 'Snowflakes'], ['eyes', 'Candy eyes'], ['bats', 'Bats'], ['pumpkins', 'Pumpkins'], ['swirl', 'Frosting swirl'], ['rosette', 'Rosette']].map(([k, l]) => btn(l, () => { D.tool = k; renderActions(); }, D.tool === k ? 'on' : ''))));
     D.tip = D.tip || 'thick'; D.sprSet = D.sprSet || 'rainbow'; D.sprShape = D.sprShape || 'jimmies';
+    if (['stars', 'hearts', 'flakes', 'flowers', 'moons', 'bows', 'leaves'].includes(D.tool)) { D.size = D.size || 'med'; add(grp('Size', [['small', 'Small'], ['med', 'Medium'], ['big', 'Big']].map(([k, l]) => btn(l, () => { D.size = k; renderActions(); }, D.size === k ? 'on' : '')))); }
     if (D.tool === 'icing') add(grp('Tip', [['fine', 'Fine'], ['thin', 'Thin'], ['thick', 'Thick'], ['big', 'Big']].map(([k, l]) => btn(l, () => { D.tip = k; renderActions(); }, D.tip === k ? 'on' : ''))));
     if (D.tool === 'sprinkles') { add(grp('Kind', [['jimmies', 'Jimmies'], ['nonpareils', 'Nonpareils'], ['sanding', 'Sanding sugar'], ['confetti', 'Confetti']].map(([k, l]) => btn(l, () => { D.sprShape = k; renderActions(); }, D.sprShape === k ? 'on' : ''))));
-      add(grp('Mix', [['rainbow', 'Rainbow'], ['christmas', 'Christmas'], ['pastel', 'Pastel'], ['chocolate', 'Chocolate'], ['gold', 'Gold'], ['spooky', 'Spooky'], ['candycorn', 'Candy corn'], ['fall', 'Fall'], ['valentine', 'Valentine'], ['lucky', 'Lucky'], ['usa', 'Red white blue'], ['hanukkah', 'Hanukkah']].map(([k, l]) => btn(l, () => { D.sprSet = k; renderActions(); }, D.sprSet === k ? 'on' : '')))); }
+      add(grp('Mix', [['rainbow', 'Rainbow'], ['christmas', 'Christmas'], ['pastel', 'Pastel'], ['chocolate', 'Chocolate'], ['gold', 'Gold'], ['emo', 'Emo'], ['unicorn', 'Unicorn'], ['spooky', 'Spooky'], ['candycorn', 'Candy corn'], ['fall', 'Fall'], ['valentine', 'Valentine'], ['lucky', 'Lucky'], ['usa', 'Red white blue'], ['hanukkah', 'Hanukkah']].map(([k, l]) => btn(l, () => { D.sprSet = k; renderActions(); }, D.sprSet === k ? 'on' : '')))); }
     if (D.tool !== 'sprinkles' && D.tool !== 'candies') add(grp('Color', DECO_COLORS.map(([l, c]) => { const b = btn('', () => { D.color = c; renderActions(); }, 'sw' + (D.color === c ? ' on' : '')); b.title = l; b.style.background = METALLIC[c] ? `linear-gradient(135deg, ${c}, #fff8, ${c})` : c; return b; })));
     const many = focusList().length > 1;
     add(grp('Zoom', btn('Closer', () => { D.zoom = Math.max(0.35, D.zoom * 0.75); decoView(); }), btn('Wider', () => { D.zoom = Math.min(2, D.zoom / 0.75); decoView(); }),
@@ -1522,7 +1527,7 @@
       many && D.focus >= 0 ? btn('Prev', () => focusItem(D.focus - 1)) : null, many && D.focus >= 0 ? btn('Next', () => focusItem(D.focus + 1)) : null,
       D.focus >= 0 ? btn('Whole tray', wholeTray) : null));
     if (S.together) add(grp('Room ' + MP.code + '  ·  ' + MP.count + (MP.count === 1 ? ' player' : ' players')));
-    add(grp(null, btn('Undo', decoUndo, '', {disabled: !D.history.length}), S.together ? btn('Leave', () => { mpLeave(); toMenu(); }, 'primary') : btn('Done', decoDone, 'primary')));
+    add(grp(null, btn('Undo', decoUndo, '', {disabled: !D.history.length}), btn('Start over', () => { if (applyClear(D)) mpOp({t: 'clr'}); renderActions(); }, '', {disabled: !D.history.length}), btn('Save picture', decoPicture), S.together ? btn('Leave', () => { mpLeave(); toMenu(); }, 'primary') : btn('Done', decoDone, 'primary')));
   }
   function decoHit(e) {
     dray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1), camera);
@@ -1573,6 +1578,25 @@
     st.im.count = st.n; st.im.instanceMatrix.needsUpdate = true; if (st.im.instanceColor) st.im.instanceColor.needsUpdate = true;
     return st;
   }
+  // one tap = smooth glossy icing over the whole cutout cookie
+  function fillLayer(hit, color) {
+    let best = null, bd = 1e9; const v = new THREE.Vector3();
+    S.items.forEach(it => { if (!it.mesh || !it.mesh.parent) return; it.mesh.getWorldPosition(v); const d = Math.hypot(v.x - hit.p.x, v.z - hit.p.z); if (d < bd) { bd = d; best = it; } });
+    if (!best || best.kind !== 'cutout' || !best.info || bd > (best.rad || 0.05) * 1.3) return null;
+    const t = best.thick / 10, g = new THREE.ExtrudeGeometry(best.info.shape, {depth: 0.05, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.06, bevelSegments: 4, curveSegments: 24});
+    g.computeBoundingBox(); const c = g.boundingBox.getCenter(new THREE.Vector3());
+    g.translate(-c.x, -c.y, 0); g.scale(0.9, 0.9, 1); g.translate(c.x, c.y, 0);
+    g.rotateX(-Math.PI / 2); g.scale(0.01, 0.01, 0.01);
+    const m = new THREE.Mesh(g, decoMat(color, .16)); m.position.y = t * 0.01 + 0.0002; m.castShadow = true; m.userData.decoTarget = true;
+    best.mesh.add(m); return m;
+  }
+  function applyClear(C) { let n = 0; while (applyUndo(C)) n++; return n; }
+  function decoPicture() {
+    $('hud').classList.add('hidden');
+    requestAnimationFrame(() => { renderer.render(scene, camera);
+      const a = document.createElement('a'); a.download = 'my-cookies.png'; a.href = renderer.domElement.toDataURL('image/png'); a.click();
+      $('hud').classList.remove('hidden'); });
+  }
   function applyDown(C, hit) {
     const rnd = C.rng, T = S.deco.targets, loud = C === S.deco;
     const place = (m, lift) => { m.position.copy(hit.p).addScaledVector(hit.n, lift); m.quaternion.setFromUnitVectors(UP, hit.n); m.rotateY(rnd() * 6.28); m.castShadow = true; decoGroup().add(m); C.history.push(m); if (loud) { SFX.click(); renderActions(); } };
@@ -1582,7 +1606,9 @@
     if (C.tool === 'eyes') { const sz = 0.0028 + rnd() * 0.0018, m = new THREE.Mesh(new THREE.SphereGeometry(sz, 16, 10), new THREE.MeshPhysicalMaterial({color: '#fbf8f2', roughness: .25, clearcoat: .8}));
       m.scale.y = 0.45; const pu = new THREE.Mesh(new THREE.SphereGeometry(sz * 0.5, 12, 8), new THREE.MeshPhysicalMaterial({color: '#141014', roughness: .15, clearcoat: 1})); pu.position.set(sz * 0.32, sz * 0.62, 0); pu.scale.y = 0.4; m.add(pu); place(m, 0.0012); return; }
     if (C.tool === 'bats' || C.tool === 'pumpkins') { const m = new THREE.Mesh(shapeGeo(C.tool === 'bats' ? 'bat' : 'pumpkin'), decoMat(C.tool === 'pumpkins' && C.color === '#ffffff' ? '#f08a30' : C.color, .3)); place(m, 0.0004); return; }
-    if (C.tool === 'stars' || C.tool === 'hearts' || C.tool === 'flakes') { const m = new THREE.Mesh(shapeGeo({stars: 'star', hearts: 'heart', flakes: 'snowflake'}[C.tool]), decoMat(C.color, .3)); place(m, 0.0004); return; }
+    const SHP = {stars: 'star', hearts: 'heart', flakes: 'snowflake', flowers: 'flower', moons: 'moon', bows: 'bow', leaves: 'leaf'};
+    if (SHP[C.tool]) { const m = new THREE.Mesh(shapeGeo(SHP[C.tool]), decoMat(C.color, .3)); m.scale.setScalar(C.size === 'big' ? 2.2 : C.size === 'med' ? 1.5 : 1); place(m, 0.0004); return; }
+    if (C.tool === 'fill') { const m = fillLayer(hit, C.color); if (m) { C.history.push(m); T.push(m); if (loud) { SFX.batter(); renderActions(); } } else if (loud) toast('Fill works on cutout cookies'); return; }
     if (C.tool === 'rosette') { const pts = []; for (let k = 0; k <= 70; k++) { const t = k / 70, a = t * Math.PI * 4.5, r = 0.0075 * (1 - t * 0.75); pts.push(new THREE.Vector3(Math.cos(a) * r, t * 0.006, Math.sin(a) * r)); }
       const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 140, 0.0022, 8, false), p = g.attributes.position;
       for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + Math.sin(i * 0.9) * 0.0003); g.computeVertexNormals();
@@ -1618,7 +1644,7 @@
   }
   function applyUndo(C) {
     const o = C.history.pop(); if (!o) return false;
-    decoGroup().remove(o); const T = S.deco.targets, i = T.indexOf(o); if (i >= 0) T.splice(i, 1); return true;
+    if (o.parent) o.parent.remove(o); const T = S.deco.targets, i = T.indexOf(o); if (i >= 0) T.splice(i, 1); return true;
   }
   function beadR(C) { return C.tool === 'flood' ? 0.0075 : C.tip === 'fine' ? 0.0013 : C.tip === 'thin' ? 0.002 : C.tip === 'big' ? 0.0052 : 0.0033; }
   const snapHit = h => MP.on && h ? deHit(serHit(h)) : h;
@@ -1628,7 +1654,7 @@
     const hit = snapHit(decoHit(e)); D.down = true; if (!hit) return;
     const seed = (Math.random() * 2147483647) | 0; D.rng = mulberry(seed);
     applyDown(D, hit);
-    mpOp({t: 'd', s: {tool: D.tool, color: D.color, tip: D.tip, sprSet: D.sprSet, sprShape: D.sprShape}, h: serHit(hit), seed});
+    mpOp({t: 'd', s: {tool: D.tool, color: D.color, tip: D.tip, sprSet: D.sprSet, sprShape: D.sprShape, size: D.size}, h: serHit(hit), seed});
   }
   function decoMove(e) {
     const D = S.deco; if (!D.down || !D.stroke) return;
@@ -1667,6 +1693,7 @@
     else if (op.t === 'm') applyMove(C, h);
     else if (op.t === 'up') C.stroke = null;
     else if (op.t === 'u') { applyUndo(C); }
+    else if (op.t === 'clr') applyClear(C);
   }
   function takeBatch(p) {
     if ((MP.seen[p.from] || 0) >= p.n) return;
