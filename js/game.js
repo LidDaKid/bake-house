@@ -1497,7 +1497,7 @@
     if (!targets.length) { toast('Nothing to decorate'); return; }
     const box = new THREE.Box3(); targets.forEach(t => box.expandByObject(t));
     const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
-    S.deco = Object.assign(S.deco || {tool: 'icing', color: '#ffffff', tip: 'thin', history: [], zoom: 1}, {targets, center: c, span: Math.max(size.x, size.z), allC: c.clone(), allSpan: Math.max(size.x, size.z), focus: -1, picking: false});
+    S.deco = Object.assign(S.deco || {tool: 'icing', color: '#ffffff', tip: 'thick', history: [], zoom: 1}, {targets, center: c, span: Math.max(size.x, size.z), allC: c.clone(), allSpan: Math.max(size.x, size.z), focus: -1, picking: false});
     S.phaseBefore = S.phase; S.phase = 'decorate';
     $('results').classList.add('hidden'); $('btnBackRes').classList.add('hidden');
     decoView(); renderAll();
@@ -1511,8 +1511,8 @@
   function decoActions(add) {
     const D = S.deco;
     add(grp('Tool', [['icing', 'Icing'], ['flood', 'Flood'], ['dots', 'Dots'], ['sprinkles', 'Sprinkles'], ['pearls', 'Pearls'], ['candies', 'Candies'], ['stars', 'Stars'], ['hearts', 'Hearts'], ['flakes', 'Snowflakes'], ['eyes', 'Candy eyes'], ['bats', 'Bats'], ['pumpkins', 'Pumpkins'], ['swirl', 'Frosting swirl'], ['rosette', 'Rosette']].map(([k, l]) => btn(l, () => { D.tool = k; renderActions(); }, D.tool === k ? 'on' : ''))));
-    D.tip = D.tip || 'thin'; D.sprSet = D.sprSet || 'rainbow'; D.sprShape = D.sprShape || 'jimmies';
-    if (D.tool === 'icing') add(grp('Tip', [['fine', 'Fine'], ['thin', 'Thin'], ['thick', 'Thick']].map(([k, l]) => btn(l, () => { D.tip = k; renderActions(); }, D.tip === k ? 'on' : ''))));
+    D.tip = D.tip || 'thick'; D.sprSet = D.sprSet || 'rainbow'; D.sprShape = D.sprShape || 'jimmies';
+    if (D.tool === 'icing') add(grp('Tip', [['fine', 'Fine'], ['thin', 'Thin'], ['thick', 'Thick'], ['big', 'Big']].map(([k, l]) => btn(l, () => { D.tip = k; renderActions(); }, D.tip === k ? 'on' : ''))));
     if (D.tool === 'sprinkles') { add(grp('Kind', [['jimmies', 'Jimmies'], ['nonpareils', 'Nonpareils'], ['sanding', 'Sanding sugar'], ['confetti', 'Confetti']].map(([k, l]) => btn(l, () => { D.sprShape = k; renderActions(); }, D.sprShape === k ? 'on' : ''))));
       add(grp('Mix', [['rainbow', 'Rainbow'], ['christmas', 'Christmas'], ['pastel', 'Pastel'], ['chocolate', 'Chocolate'], ['gold', 'Gold'], ['spooky', 'Spooky'], ['candycorn', 'Candy corn'], ['fall', 'Fall'], ['valentine', 'Valentine'], ['lucky', 'Lucky'], ['usa', 'Red white blue'], ['hanukkah', 'Hanukkah']].map(([k, l]) => btn(l, () => { D.sprSet = k; renderActions(); }, D.sprSet === k ? 'on' : '')))); }
     if (D.tool !== 'sprinkles' && D.tool !== 'candies') add(grp('Color', DECO_COLORS.map(([l, c]) => { const b = btn('', () => { D.color = c; renderActions(); }, 'sw' + (D.color === c ? ' on' : '')); b.title = l; b.style.background = METALLIC[c] ? `linear-gradient(135deg, ${c}, #fff8, ${c})` : c; return b; })));
@@ -1547,7 +1547,7 @@
   }
   const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   function newStroke(C, kind) {
-    const cap = 600, shiny = C.sprShape === 'sanding';
+    const cap = 1500, shiny = C.sprShape === 'sanding';
     const im = kind === 'icing' ? new THREE.InstancedMesh(BEAD_GEO, decoMat(C.color, C.tool === 'flood' ? .18 : .35), cap)
       : new THREE.InstancedMesh(sprGeo(C.sprShape || 'jimmies'), new THREE.MeshStandardMaterial({roughness: shiny ? .15 : .4, metalness: shiny ? .35 : 0}), cap);
     im.count = 0; im.castShadow = true; im.frustumCulled = false; decoGroup().add(im); C.history.push(im);
@@ -1602,13 +1602,14 @@
   function applyMove(C, hit) {
     if (!C.stroke) return false;
     const loud = C === S.deco;
-    if (!hit) { if (C.stroke.kind === 'icing') { C.stroke.last = null; return true; } return false; }
+    if (!hit) return false;
     if (C.stroke.kind === 'icing') {
       const r = beadR(C), sp = r * (C.tool === 'flood' ? 0.45 : 0.7);
       let st = C.stroke;
       if (!st.last) { st.last = {p: hit.p.clone(), n: hit.n.clone()}; C.stroke = addBead(C, st, hit.p, hit.n, r); return true; }
       const dist = st.last.p.distanceTo(hit.p); if (dist < sp) return false;
-      const steps = Math.min(30, Math.floor(dist / sp)), from = st.last;
+      if (dist > 0.02) { st.last = {p: hit.p.clone(), n: hit.n.clone()}; C.stroke = addBead(C, st, hit.p, hit.n, r); return true; }
+      const steps = Math.min(200, Math.floor(dist / sp)), from = st.last;
       for (let i = 1; i <= steps; i++) { const t = i / steps; st = addBead(C, st, from.p.clone().lerp(hit.p, t), from.n.clone().lerp(hit.n, t).normalize(), r); }
       st.last = {p: hit.p.clone(), n: hit.n.clone()}; C.stroke = st; return true;
     }
@@ -1619,7 +1620,7 @@
     const o = C.history.pop(); if (!o) return false;
     decoGroup().remove(o); const T = S.deco.targets, i = T.indexOf(o); if (i >= 0) T.splice(i, 1); return true;
   }
-  function beadR(C) { return C.tool === 'flood' ? 0.0055 : C.tip === 'fine' ? 0.001 : C.tip === 'thin' ? 0.0016 : 0.0028; }
+  function beadR(C) { return C.tool === 'flood' ? 0.0075 : C.tip === 'fine' ? 0.0013 : C.tip === 'thin' ? 0.002 : C.tip === 'big' ? 0.0052 : 0.0033; }
   const snapHit = h => MP.on && h ? deHit(serHit(h)) : h;
   function decoDown(e) {
     const D = S.deco; D.stroke = null;
