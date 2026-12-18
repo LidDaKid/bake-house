@@ -138,3 +138,6 @@ button{font-family:inherit;cursor:pointer;border:none}
 #resNotes .tip{display:block;color:#6b5a5e;font-size:12.5px;line-height:1.35;margin:1px 0 4px}
 #actions button.sw{width:26px;height:26px;min-width:0;padding:0;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #0003}
 #actions button.sw.on{box-shadow:0 0 0 3px #7a1f2e}
+
+#togCode{font:600 22px inherit;font-family:inherit;width:120px;text-align:center;letter-spacing:6px;text-transform:uppercase;padding:9px 10px;border-radius:12px;border:2px solid var(--line);background:var(--paper);color:var(--ink);margin-right:8px}
+.tog .row{margin-top:12px}

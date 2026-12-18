@@ -1145,18 +1145,7 @@
       add(grp(null, btn(S.chilled ? 'Chilled' : 'Chill 1 hr', () => { if (S.chilled) return; S.chilled = true; S.clock += 3600; SFX.door(true); toast('Chilled — nice and firm'); renderActions(); }, S.chilled ? 'on' : '')));
       add(grp(null, btn(S.dusted ? 'Dusted' : 'Dust flour', () => { S.dusted = true; R.dust.material.opacity = .85; renderActions(); }, S.dusted ? 'on' : '')));
       const cutBtn = ([k, l]) => btn(l, () => { S.cutter = k; S.tool = 'cutter'; renderActions(); }, S.cutter === k && S.tool === 'cutter' ? 'on' : '');
-      const CUT_SETS = {
-        Classic: [['circle', 'Circle'], ['heart', 'Heart'], ['star', 'Star'], ['flower', 'Flower'], ['unicorn', 'Unicorn'], ['butterfly', 'Butterfly'], ['cat', 'Cat'], ['moon', 'Moon'], ['doily', 'Scallop'], ['handpie', 'Half moon'], ['gift_tag', 'Tag'], ['icecream', 'Ice cream'], ['cupcake', 'Cupcake']],
-        Christmas: [['gingerbread', 'Gingerbread'], ['tree', 'Tree'], ['snowflake', 'Snowflake'], ['candycane', 'Candy cane'], ['stocking', 'Stocking'], ['ornament', 'Ornament'], ['snowman', 'Snowman'], ['mitten', 'Mitten'], ['bell', 'Bell'], ['present', 'Present'], ['holly', 'Holly'], ['house', 'House'], ['reindeer', 'Reindeer'], ['angel', 'Angel'], ['mug', 'Cocoa mug']],
-        Halloween: [['pumpkin', 'Pumpkin'], ['ghost', 'Ghost'], ['bat', 'Bat'], ['witchhat', 'Witch hat'], ['skull', 'Skull'], ['cauldron', 'Cauldron'], ['candycorn', 'Candy corn'], ['tombstone', 'Tombstone'], ['spiderweb', 'Spiderweb'], ['spider', 'Spider'], ['coffin', 'Coffin'], ['monster', 'Monster'], ['broom', 'Broom'], ['cat', 'Black cat'], ['moon', 'Moon']],
-        Thanksgiving: [['turkey', 'Turkey'], ['leaf', 'Leaf'], ['acorn', 'Acorn'], ['pumpkin', 'Pumpkin'], ['pieslice', 'Pie slice'], ['pilgrimhat', 'Pilgrim hat'], ['corn', 'Corn']],
-        Easter: [['egg', 'Egg'], ['bunny', 'Bunny'], ['chick', 'Chick'], ['carrot', 'Carrot'], ['tulip', 'Tulip'], ['flower', 'Flower'], ['butterfly', 'Butterfly']],
-        'July 4th': [['flag', 'Flag'], ['star', 'Star'], ['firework', 'Firework'], ['rocketpop', 'Rocket pop'], ['tophat', 'Top hat'], ['icecream', 'Ice cream']],
-        "Valentine's": [['heart', 'Heart'], ['lips', 'Lips'], ['envelope', 'Love letter'], ['doily', 'Doily'], ['cupcake', 'Cupcake'], ['flower', 'Flower']],
-        "St. Patrick's": [['shamrock', 'Shamrock'], ['rainbow', 'Rainbow'], ['horseshoe', 'Horseshoe'], ['cauldron', 'Pot of gold'], ['tophat', 'Hat']],
-        Hanukkah: [['dreidel', 'Dreidel'], ['star6', 'Star'], ['circle', 'Gelt'], ['present', 'Present']],
-        "New Year's": [['glass', 'Glass'], ['clock', 'Clock'], ['firework', 'Firework'], ['partyhat', 'Party hat'], ['star', 'Star']],
-        Birthday: [['bdaycake', 'Cake'], ['balloon', 'Balloon'], ['partyhat', 'Party hat'], ['cupcake', 'Cupcake'], ['present', 'Present'], ['star', 'Star']]};
+
       if (!S.cutSet || !CUT_SETS[S.cutSet] || !CUT_SETS[S.cutSet].some(([c]) => c === S.cutter)) S.cutSet = Object.keys(CUT_SETS).find(k => CUT_SETS[k].some(([c]) => c === S.cutter)) || 'Classic';
       add(grp('Cutters', Object.keys(CUT_SETS).map(k => btn(k, () => { S.cutSet = k; renderActions(); }, S.cutSet === k ? 'on' : ''))));
       add(grp('Shape', CUT_SETS[S.cutSet].map(cutBtn)));
@@ -1460,6 +1449,18 @@
     if (pts.length) popGroup().add(sprinkleMesh(pts));
     SFX.sprinkle(); renderActions();
   }
+  const CUT_SETS = {
+        Classic: [['circle', 'Circle'], ['heart', 'Heart'], ['star', 'Star'], ['flower', 'Flower'], ['unicorn', 'Unicorn'], ['butterfly', 'Butterfly'], ['cat', 'Cat'], ['moon', 'Moon'], ['doily', 'Scallop'], ['handpie', 'Half moon'], ['gift_tag', 'Tag'], ['icecream', 'Ice cream'], ['cupcake', 'Cupcake']],
+        Christmas: [['gingerbread', 'Gingerbread'], ['tree', 'Tree'], ['snowflake', 'Snowflake'], ['candycane', 'Candy cane'], ['stocking', 'Stocking'], ['ornament', 'Ornament'], ['snowman', 'Snowman'], ['mitten', 'Mitten'], ['bell', 'Bell'], ['present', 'Present'], ['holly', 'Holly'], ['house', 'House'], ['reindeer', 'Reindeer'], ['angel', 'Angel'], ['mug', 'Cocoa mug']],
+        Halloween: [['pumpkin', 'Pumpkin'], ['ghost', 'Ghost'], ['bat', 'Bat'], ['witchhat', 'Witch hat'], ['skull', 'Skull'], ['cauldron', 'Cauldron'], ['candycorn', 'Candy corn'], ['tombstone', 'Tombstone'], ['spiderweb', 'Spiderweb'], ['spider', 'Spider'], ['coffin', 'Coffin'], ['monster', 'Monster'], ['broom', 'Broom'], ['cat', 'Black cat'], ['moon', 'Moon']],
+        Thanksgiving: [['turkey', 'Turkey'], ['leaf', 'Leaf'], ['acorn', 'Acorn'], ['pumpkin', 'Pumpkin'], ['pieslice', 'Pie slice'], ['pilgrimhat', 'Pilgrim hat'], ['corn', 'Corn']],
+        Easter: [['egg', 'Egg'], ['bunny', 'Bunny'], ['chick', 'Chick'], ['carrot', 'Carrot'], ['tulip', 'Tulip'], ['flower', 'Flower'], ['butterfly', 'Butterfly']],
+        'July 4th': [['flag', 'Flag'], ['star', 'Star'], ['firework', 'Firework'], ['rocketpop', 'Rocket pop'], ['tophat', 'Top hat'], ['icecream', 'Ice cream']],
+        "Valentine's": [['heart', 'Heart'], ['lips', 'Lips'], ['envelope', 'Love letter'], ['doily', 'Doily'], ['cupcake', 'Cupcake'], ['flower', 'Flower']],
+        "St. Patrick's": [['shamrock', 'Shamrock'], ['rainbow', 'Rainbow'], ['horseshoe', 'Horseshoe'], ['cauldron', 'Pot of gold'], ['tophat', 'Hat']],
+        Hanukkah: [['dreidel', 'Dreidel'], ['star6', 'Star'], ['circle', 'Gelt'], ['present', 'Present']],
+        "New Year's": [['glass', 'Glass'], ['clock', 'Clock'], ['firework', 'Firework'], ['partyhat', 'Party hat'], ['star', 'Star']],
+        Birthday: [['bdaycake', 'Cake'], ['balloon', 'Balloon'], ['partyhat', 'Party hat'], ['cupcake', 'Cupcake'], ['present', 'Present'], ['star', 'Star']]};
   // ----- hands-on 3D decorating -----
   const DECO_COLORS = [['White', '#ffffff'], ['Baby pink', '#f8c8d8'], ['Pink', '#f4a6c0'], ['Hot pink', '#e8478a'], ['Red', '#d6303a'], ['Oxblood', '#7a1f2e'],
     ['Peach', '#f8c0a0'], ['Orange', '#f08a30'], ['Yellow', '#f6d24a'], ['Mint', '#a8e6c8'], ['Green', '#2e8b57'], ['Teal', '#2aa0a0'],
@@ -1496,14 +1497,15 @@
     if (!targets.length) { toast('Nothing to decorate'); return; }
     const box = new THREE.Box3(); targets.forEach(t => box.expandByObject(t));
     const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
-    S.deco = Object.assign(S.deco || {tool: 'icing', color: '#ffffff', tip: 'thin', history: [], zoom: 1}, {targets, center: c, span: Math.max(size.x, size.z)});
+    S.deco = Object.assign(S.deco || {tool: 'icing', color: '#ffffff', tip: 'thin', history: [], zoom: 1}, {targets, center: c, span: Math.max(size.x, size.z), allC: c.clone(), allSpan: Math.max(size.x, size.z), focus: -1, picking: false});
     S.phaseBefore = S.phase; S.phase = 'decorate';
     $('results').classList.add('hidden'); $('btnBackRes').classList.add('hidden');
     decoView(); renderAll();
   }
   function decoView() {
-    const D = S.deco, d = Math.max(0.22, D.span * 0.9) * D.zoom;
-    K.views.deco = {pos: D.center.clone().add(new THREE.Vector3(0, d * 1.05, d * 0.75)), tgt: D.center.clone()};
+    const D = S.deco, d = (D.focus >= 0 ? Math.max(0.06, D.span * 1.4) : Math.max(0.22, D.span * 0.9)) * D.zoom;
+    const tgt = D.center.clone(); if (D.focus >= 0) tgt.z += d * 0.42; // keep the cookie above the tool panel
+    K.views.deco = {pos: tgt.clone().add(new THREE.Vector3(0, d * 1.05, d * 0.75)), tgt};
     goView('deco');
   }
   function decoActions(add) {
@@ -1514,8 +1516,13 @@
     if (D.tool === 'sprinkles') { add(grp('Kind', [['jimmies', 'Jimmies'], ['nonpareils', 'Nonpareils'], ['sanding', 'Sanding sugar'], ['confetti', 'Confetti']].map(([k, l]) => btn(l, () => { D.sprShape = k; renderActions(); }, D.sprShape === k ? 'on' : ''))));
       add(grp('Mix', [['rainbow', 'Rainbow'], ['christmas', 'Christmas'], ['pastel', 'Pastel'], ['chocolate', 'Chocolate'], ['gold', 'Gold'], ['spooky', 'Spooky'], ['candycorn', 'Candy corn'], ['fall', 'Fall'], ['valentine', 'Valentine'], ['lucky', 'Lucky'], ['usa', 'Red white blue'], ['hanukkah', 'Hanukkah']].map(([k, l]) => btn(l, () => { D.sprSet = k; renderActions(); }, D.sprSet === k ? 'on' : '')))); }
     if (D.tool !== 'sprinkles' && D.tool !== 'candies') add(grp('Color', DECO_COLORS.map(([l, c]) => { const b = btn('', () => { D.color = c; renderActions(); }, 'sw' + (D.color === c ? ' on' : '')); b.title = l; b.style.background = METALLIC[c] ? `linear-gradient(135deg, ${c}, #fff8, ${c})` : c; return b; })));
-    add(grp(null, btn('Closer', () => { D.zoom = Math.max(0.45, D.zoom * 0.75); decoView(); }), btn('Wider', () => { D.zoom = Math.min(2, D.zoom / 0.75); decoView(); })));
-    add(grp(null, btn('Undo', decoUndo, '', {disabled: !D.history.length}), btn('Done', decoDone, 'primary')));
+    const many = focusList().length > 1;
+    add(grp('Zoom', btn('Closer', () => { D.zoom = Math.max(0.35, D.zoom * 0.75); decoView(); }), btn('Wider', () => { D.zoom = Math.min(2, D.zoom / 0.75); decoView(); }),
+      many ? btn('Pick one', () => { D.picking = !D.picking; renderActions(); }, D.picking ? 'on' : '') : null,
+      many && D.focus >= 0 ? btn('Prev', () => focusItem(D.focus - 1)) : null, many && D.focus >= 0 ? btn('Next', () => focusItem(D.focus + 1)) : null,
+      D.focus >= 0 ? btn('Whole tray', wholeTray) : null));
+    if (S.together) add(grp('Room ' + MP.code + '  ·  ' + MP.count + (MP.count === 1 ? ' player' : ' players')));
+    add(grp(null, btn('Undo', decoUndo, '', {disabled: !D.history.length}), S.together ? btn('Leave', () => { mpLeave(); toMenu(); }, 'primary') : btn('Done', decoDone, 'primary')));
   }
   function decoHit(e) {
     dray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1), camera);
@@ -1524,81 +1531,226 @@
     if (n.dot(dray.ray.direction) > 0) n.negate();
     return {p: h.point, n, obj: h.object};
   }
-  function newStroke(kind) {
-    const D = S.deco, cap = 600;
-    const shiny = D.sprShape === 'sanding';
-    const im = kind === 'icing' ? new THREE.InstancedMesh(BEAD_GEO, decoMat(D.color, D.tool === 'flood' ? .18 : .35), cap)
-      : new THREE.InstancedMesh(sprGeo(D.sprShape || 'jimmies'), new THREE.MeshStandardMaterial({roughness: shiny ? .15 : .4, metalness: shiny ? .35 : 0}), cap);
-    im.count = 0; im.castShadow = true; im.frustumCulled = false; decoGroup().add(im); D.history.push(im);
-    D.stroke = {im, kind, n: 0, cap, last: null}; return D.stroke;
+  function focusList() { return S.items.filter(it => it.mesh && it.mesh.visible && it.mesh.parent); }
+  function focusItem(i) {
+    const D = S.deco, L = focusList(); if (!L.length) return;
+    D.focus = (i + L.length) % L.length; D.picking = false;
+    const b = new THREE.Box3().setFromObject(L[D.focus].mesh), sz = b.getSize(new THREE.Vector3());
+    D.center = b.getCenter(new THREE.Vector3()); D.span = Math.max(sz.x, sz.z); D.zoom = 1; decoView(); renderActions();
+  }
+  function wholeTray() { const D = S.deco; D.focus = -1; D.picking = false; D.center = D.allC.clone(); D.span = D.allSpan; D.zoom = 1; decoView(); renderActions(); }
+  function pickAt(e) {
+    dray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1), camera);
+    const L = focusList(), h = dray.intersectObjects(L.map(it => it.mesh), true)[0]; if (!h) return;
+    let o = h.object; while (o && !L.some(it => it.mesh === o)) o = o.parent;
+    const i = L.findIndex(it => it.mesh === o); if (i >= 0) focusItem(i);
+  }
+  const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  function newStroke(C, kind) {
+    const cap = 600, shiny = C.sprShape === 'sanding';
+    const im = kind === 'icing' ? new THREE.InstancedMesh(BEAD_GEO, decoMat(C.color, C.tool === 'flood' ? .18 : .35), cap)
+      : new THREE.InstancedMesh(sprGeo(C.sprShape || 'jimmies'), new THREE.MeshStandardMaterial({roughness: shiny ? .15 : .4, metalness: shiny ? .35 : 0}), cap);
+    im.count = 0; im.castShadow = true; im.frustumCulled = false; decoGroup().add(im); C.history.push(im);
+    C.stroke = {im, kind, n: 0, cap, last: null}; return C.stroke;
   }
   const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _sc = new THREE.Vector3(), _col = new THREE.Color();
-  function addBead(st, p, n, r) {
-    if (st.n >= st.cap) st = newStroke('icing');
-    _q.setFromUnitVectors(UP, n); _sc.set(r, r * (S.deco.tool === 'flood' ? 0.22 : 0.75), r);
+  function addBead(C, st, p, n, r) {
+    if (st.n >= st.cap) { const last = st.last; st = newStroke(C, 'icing'); st.last = last; }
+    _q.setFromUnitVectors(UP, n); _sc.set(r, r * (C.tool === 'flood' ? 0.22 : 0.75), r);
     _m4.compose(p.clone().addScaledVector(n, r * 0.4), _q, _sc); st.im.setMatrixAt(st.n++, _m4); st.im.count = st.n; st.im.instanceMatrix.needsUpdate = true;
     return st;
   }
-  function addSprinkles(st, p, n) {
+  function addSprinkles(C, st, p, n) {
     const t1 = new THREE.Vector3().crossVectors(n, Math.abs(n.y) > .9 ? new THREE.Vector3(1, 0, 0) : UP).normalize(), t2 = new THREE.Vector3().crossVectors(n, t1);
+    const rnd = C.rng;
     for (let i = 0; i < 4; i++) {
-      if (st.n >= st.cap) st = newStroke('sprinkles');
-      const a = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * 0.007, set = SPR_SETS[S.deco.sprSet] || SPR_COLS;
+      if (st.n >= st.cap) st = newStroke(C, 'sprinkles');
+      const a = rnd() * 6.283, rr = Math.sqrt(rnd()) * 0.007, set = SPR_SETS[C.sprSet] || SPR_COLS;
       const q = p.clone().addScaledVector(t1, Math.cos(a) * rr).addScaledVector(t2, Math.sin(a) * rr).addScaledVector(n, 0.0012);
-      _q.setFromUnitVectors(UP, n); _q2.setFromAxisAngle(UP, Math.random() * 6.283); _q.multiply(_q2);
-      _m4.compose(q, _q, _sc.set(1, 1, 1)); st.im.setMatrixAt(st.n, _m4); st.im.setColorAt(st.n, _col.set(set[(Math.random() * set.length) | 0])); st.n++;
+      _q.setFromUnitVectors(UP, n); _q2.setFromAxisAngle(UP, rnd() * 6.283); _q.multiply(_q2);
+      _m4.compose(q, _q, _sc.set(1, 1, 1)); st.im.setMatrixAt(st.n, _m4); st.im.setColorAt(st.n, _col.set(set[(rnd() * set.length) | 0])); st.n++;
     }
     st.im.count = st.n; st.im.instanceMatrix.needsUpdate = true; if (st.im.instanceColor) st.im.instanceColor.needsUpdate = true;
     return st;
   }
-  function decoDown(e) {
-    const D = S.deco, hit = decoHit(e); D.down = true; D.stroke = null; if (!hit) return;
-    const place = (m, lift) => { m.position.copy(hit.p).addScaledVector(hit.n, lift); m.quaternion.setFromUnitVectors(UP, hit.n); m.rotateY(Math.random() * 6.28); m.castShadow = true; decoGroup().add(m); D.history.push(m); SFX.click(); renderActions(); };
-    if (D.tool === 'pearls') { const m = new THREE.Mesh(new THREE.SphereGeometry(0.0026, 14, 10), new THREE.MeshPhysicalMaterial({color: D.color, roughness: .12, metalness: METALLIC[D.color] ? .9 : .25, clearcoat: 1})); place(m, 0.0016); return; }
-    if (D.tool === 'dots') { const m = new THREE.Mesh(new THREE.SphereGeometry(0.0034, 14, 8), decoMat(D.color, .3)); m.scale.y = 0.35; place(m, 0.0006); return; }
-    if (D.tool === 'candies') { const cs = ['#d8262e', '#1f5fbf', '#2e9a3e', '#f2c41a', '#e8701a', '#5a3018'], m = new THREE.Mesh(new THREE.SphereGeometry(0.0056, 14, 8), new THREE.MeshPhysicalMaterial({color: cs[(Math.random() * cs.length) | 0], roughness: .2, clearcoat: 1})); m.scale.y = 0.45; place(m, 0.0018); return; }
-    if (D.tool === 'eyes') { const s = 0.0028 + Math.random() * 0.0018, m = new THREE.Mesh(new THREE.SphereGeometry(s, 16, 10), new THREE.MeshPhysicalMaterial({color: '#fbf8f2', roughness: .25, clearcoat: .8}));
-      m.scale.y = 0.45; const pu = new THREE.Mesh(new THREE.SphereGeometry(s * 0.5, 12, 8), new THREE.MeshPhysicalMaterial({color: '#141014', roughness: .15, clearcoat: 1})); pu.position.set(s * 0.32, s * 0.62, 0); pu.scale.y = 0.4; m.add(pu); place(m, 0.0012); return; }
-    if (D.tool === 'bats' || D.tool === 'pumpkins') { const m = new THREE.Mesh(shapeGeo(D.tool === 'bats' ? 'bat' : 'pumpkin'), decoMat(D.tool === 'pumpkins' && D.color === '#ffffff' ? '#f08a30' : D.color, .3)); place(m, 0.0004); return; }
-    if (D.tool === 'stars' || D.tool === 'hearts' || D.tool === 'flakes') { const m = new THREE.Mesh(shapeGeo({stars: 'star', hearts: 'heart', flakes: 'snowflake'}[D.tool]), decoMat(D.color, .3)); place(m, 0.0004); return; }
-    if (D.tool === 'rosette') { const pts = []; for (let k = 0; k <= 70; k++) { const t = k / 70, a = t * Math.PI * 4.5, r = 0.0075 * (1 - t * 0.75); pts.push(new THREE.Vector3(Math.cos(a) * r, t * 0.006, Math.sin(a) * r)); }
+  function applyDown(C, hit) {
+    const rnd = C.rng, T = S.deco.targets, loud = C === S.deco;
+    const place = (m, lift) => { m.position.copy(hit.p).addScaledVector(hit.n, lift); m.quaternion.setFromUnitVectors(UP, hit.n); m.rotateY(rnd() * 6.28); m.castShadow = true; decoGroup().add(m); C.history.push(m); if (loud) { SFX.click(); renderActions(); } };
+    if (C.tool === 'pearls') { const m = new THREE.Mesh(new THREE.SphereGeometry(0.0026, 14, 10), new THREE.MeshPhysicalMaterial({color: C.color, roughness: .12, metalness: METALLIC[C.color] ? .9 : .25, clearcoat: 1})); place(m, 0.0016); return; }
+    if (C.tool === 'dots') { const m = new THREE.Mesh(new THREE.SphereGeometry(0.0034, 14, 8), decoMat(C.color, .3)); m.scale.y = 0.35; place(m, 0.0006); return; }
+    if (C.tool === 'candies') { const cs = ['#d8262e', '#1f5fbf', '#2e9a3e', '#f2c41a', '#e8701a', '#5a3018'], m = new THREE.Mesh(new THREE.SphereGeometry(0.0056, 14, 8), new THREE.MeshPhysicalMaterial({color: cs[(rnd() * cs.length) | 0], roughness: .2, clearcoat: 1})); m.scale.y = 0.45; place(m, 0.0018); return; }
+    if (C.tool === 'eyes') { const sz = 0.0028 + rnd() * 0.0018, m = new THREE.Mesh(new THREE.SphereGeometry(sz, 16, 10), new THREE.MeshPhysicalMaterial({color: '#fbf8f2', roughness: .25, clearcoat: .8}));
+      m.scale.y = 0.45; const pu = new THREE.Mesh(new THREE.SphereGeometry(sz * 0.5, 12, 8), new THREE.MeshPhysicalMaterial({color: '#141014', roughness: .15, clearcoat: 1})); pu.position.set(sz * 0.32, sz * 0.62, 0); pu.scale.y = 0.4; m.add(pu); place(m, 0.0012); return; }
+    if (C.tool === 'bats' || C.tool === 'pumpkins') { const m = new THREE.Mesh(shapeGeo(C.tool === 'bats' ? 'bat' : 'pumpkin'), decoMat(C.tool === 'pumpkins' && C.color === '#ffffff' ? '#f08a30' : C.color, .3)); place(m, 0.0004); return; }
+    if (C.tool === 'stars' || C.tool === 'hearts' || C.tool === 'flakes') { const m = new THREE.Mesh(shapeGeo({stars: 'star', hearts: 'heart', flakes: 'snowflake'}[C.tool]), decoMat(C.color, .3)); place(m, 0.0004); return; }
+    if (C.tool === 'rosette') { const pts = []; for (let k = 0; k <= 70; k++) { const t = k / 70, a = t * Math.PI * 4.5, r = 0.0075 * (1 - t * 0.75); pts.push(new THREE.Vector3(Math.cos(a) * r, t * 0.006, Math.sin(a) * r)); }
       const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 140, 0.0022, 8, false), p = g.attributes.position;
-      for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)); p.setY(i, p.getY(i) + Math.sin(i * 0.9) * 0.0003); } g.computeVertexNormals();
-      const m = new THREE.Mesh(g, decoMat(D.color, .45)); m.userData.decoTarget = true; D.targets.push(m); place(m, 0.0004); return; }
-    if (D.tool === 'swirl') {
-      const m = new THREE.Mesh(swirlGeo(), new THREE.MeshStandardMaterial({color: D.color, roughness: .5}));
+      for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + Math.sin(i * 0.9) * 0.0003); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, decoMat(C.color, .45)); m.userData.decoTarget = true; T.push(m); place(m, 0.0004); return; }
+    if (C.tool === 'swirl') {
+      const m = new THREE.Mesh(swirlGeo(), new THREE.MeshStandardMaterial({color: C.color, roughness: .5}));
       const big = S.method === 'muffin' || S.method === 'pan' || S.method === 'loaf';
-      m.scale.setScalar(big ? 1 : 0.62); m.position.copy(hit.p).y -= 0.002; m.rotation.y = Math.random() * 6; m.castShadow = true; m.userData.decoTarget = true;
-      decoGroup().add(m); D.history.push(m); D.targets.push(m); SFX.batter(); renderActions(); return;
+      m.scale.setScalar(big ? 1 : 0.62); m.position.copy(hit.p).y -= 0.002; m.rotation.y = rnd() * 6; m.castShadow = true; m.userData.decoTarget = true;
+      decoGroup().add(m); C.history.push(m); T.push(m); if (loud) { SFX.batter(); renderActions(); } return;
     }
-    const st = newStroke(D.tool === 'flood' ? 'icing' : D.tool);
-    if (D.tool === 'icing' || D.tool === 'flood') { st.last = {p: hit.p.clone(), n: hit.n.clone()}; D.stroke = addBead(st, hit.p, hit.n, beadR()); }
-    else { D.stroke = addSprinkles(st, hit.p, hit.n); D.sprT = performance.now(); SFX.sprinkle(); }
-    renderActions();
+    const st = newStroke(C, C.tool === 'flood' ? 'icing' : C.tool);
+    if (C.tool === 'icing' || C.tool === 'flood') { st.last = {p: hit.p.clone(), n: hit.n.clone()}; C.stroke = addBead(C, st, hit.p, hit.n, beadR(C)); }
+    else { C.stroke = addSprinkles(C, st, hit.p, hit.n); C.sprT = performance.now(); if (loud) SFX.sprinkle(); }
+    if (loud) renderActions();
+  }
+  // returns true when the move changed something (so it is worth sending to the room)
+  function applyMove(C, hit) {
+    if (!C.stroke) return false;
+    const loud = C === S.deco;
+    if (!hit) { if (C.stroke.kind === 'icing') { C.stroke.last = null; return true; } return false; }
+    if (C.stroke.kind === 'icing') {
+      const r = beadR(C), sp = r * (C.tool === 'flood' ? 0.45 : 0.7);
+      let st = C.stroke;
+      if (!st.last) { st.last = {p: hit.p.clone(), n: hit.n.clone()}; C.stroke = addBead(C, st, hit.p, hit.n, r); return true; }
+      const dist = st.last.p.distanceTo(hit.p); if (dist < sp) return false;
+      const steps = Math.min(30, Math.floor(dist / sp)), from = st.last;
+      for (let i = 1; i <= steps; i++) { const t = i / steps; st = addBead(C, st, from.p.clone().lerp(hit.p, t), from.n.clone().lerp(hit.n, t).normalize(), r); }
+      st.last = {p: hit.p.clone(), n: hit.n.clone()}; C.stroke = st; return true;
+    }
+    if (loud) { const now = performance.now(); if (now - (C.sprT || 0) < 30) return false; C.sprT = now; SFX.sprinkle(); }
+    C.stroke = addSprinkles(C, C.stroke, hit.p, hit.n); return true;
+  }
+  function applyUndo(C) {
+    const o = C.history.pop(); if (!o) return false;
+    decoGroup().remove(o); const T = S.deco.targets, i = T.indexOf(o); if (i >= 0) T.splice(i, 1); return true;
+  }
+  function beadR(C) { return C.tool === 'flood' ? 0.0055 : C.tip === 'fine' ? 0.001 : C.tip === 'thin' ? 0.0016 : 0.0028; }
+  const snapHit = h => MP.on && h ? deHit(serHit(h)) : h;
+  function decoDown(e) {
+    const D = S.deco; D.stroke = null;
+    if (D.picking) { pickAt(e); return; }
+    const hit = snapHit(decoHit(e)); D.down = true; if (!hit) return;
+    const seed = (Math.random() * 2147483647) | 0; D.rng = mulberry(seed);
+    applyDown(D, hit);
+    mpOp({t: 'd', s: {tool: D.tool, color: D.color, tip: D.tip, sprSet: D.sprSet, sprShape: D.sprShape}, h: serHit(hit), seed});
   }
   function decoMove(e) {
     const D = S.deco; if (!D.down || !D.stroke) return;
-    const hit = decoHit(e); if (!hit) { if (D.stroke.kind === 'icing') D.stroke.last = null; return; }
-    if (D.stroke.kind === 'icing') {
-      const r = beadR(), sp = r * (D.tool === 'flood' ? 0.45 : 0.7);
-      let st = D.stroke;
-      if (!st.last) { st.last = {p: hit.p.clone(), n: hit.n.clone()}; D.stroke = addBead(st, hit.p, hit.n, r); return; }
-      const dist = st.last.p.distanceTo(hit.p); if (dist < sp) return;
-      const steps = Math.min(30, Math.floor(dist / sp));
-      for (let i = 1; i <= steps; i++) { const t = i / steps; st = addBead(st, st.last.p.clone().lerp(hit.p, t), st.last.n.clone().lerp(hit.n, t).normalize(), r); }
-      st.last = {p: hit.p.clone(), n: hit.n.clone()}; D.stroke = st;
-    } else {
-      const now = performance.now(); if (now - (D.sprT || 0) < 30) return; D.sprT = now;
-      D.stroke = addSprinkles(D.stroke, hit.p, hit.n); SFX.sprinkle();
+    const hit = snapHit(decoHit(e));
+    if (applyMove(D, hit)) mpOp({t: 'm', h: serHit(hit)});
+  }
+  function decoUp() { if (S && S.deco) { if (S.deco.down) mpOp({t: 'up'}); S.deco.down = false; S.deco.stroke = null; } }
+  function decoUndo() { if (applyUndo(S.deco)) mpOp({t: 'u'}); renderActions(); }
+
+  // ----- decorate together (live rooms) -----
+  const MP_URL = 'https://ejxfdvzsgezwjkauszox.supabase.co';
+  const MP_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVqeGZkdnpzZ2V6d2prYXVzem94Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIzMTAzMzYsImV4cCI6MjEwNzg4NjMzNn0.pyx7B9Uz3Tk92YDhuWUTIjnzNGlPrZ1j6gidoz5wzUQ';
+  const MP = {on: false, id: Math.random().toString(36).slice(2, 10), host: false, code: '', set: 'Classic', log: [], peers: {}, seen: {}, q: [], n: 0, ch: null, count: 1, synced: false};
+  const PEER_COLS = ['#ff6b9a', '#6ab8ff', '#8fd13a', '#f6d24a', '#b07ae0', '#f08a30'];
+  let sbClient = null;
+  function loadSB() {
+    if (sbClient) return Promise.resolve(sbClient);
+    return new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
+      sc.onload = () => { sbClient = window.supabase.createClient(MP_URL, MP_KEY); ok(sbClient); }; sc.onerror = no; document.head.appendChild(sc); });
+  }
+  const r4 = v => Math.round(v * 1e4) / 1e4;
+  function serHit(h) { return h ? [r4(h.p.x), r4(h.p.y), r4(h.p.z), r4(h.n.x), r4(h.n.y), r4(h.n.z)] : null; }
+  function deHit(a) { return a ? {p: new THREE.Vector3(a[0], a[1], a[2]), n: new THREE.Vector3(a[3], a[4], a[5]).normalize()} : null; }
+  function peerCtx(from) {
+    let c = MP.peers[from];
+    if (!c) { const col = PEER_COLS[Object.keys(MP.peers).length % PEER_COLS.length];
+      const mk = new THREE.Mesh(new THREE.SphereGeometry(0.0025, 12, 8), new THREE.MeshBasicMaterial({color: col})); mk.visible = false; decoGroup().add(mk);
+      c = MP.peers[from] = {history: [], stroke: null, marker: mk, rng: Math.random, tool: 'icing', color: '#ffffff', tip: 'thin'}; }
+    return c;
+  }
+  function applyOp(from, op) {
+    if (from === MP.id || !S || !S.deco) return;
+    const C = peerCtx(from), h = op.h ? deHit(op.h) : null;
+    if (h) { C.marker.position.copy(h.p).addScaledVector(h.n, 0.006); C.marker.visible = true; }
+    if (op.t === 'd') { Object.assign(C, op.s); C.rng = mulberry(op.seed); C.stroke = null; if (h) applyDown(C, h); }
+    else if (op.t === 'm') applyMove(C, h);
+    else if (op.t === 'up') C.stroke = null;
+    else if (op.t === 'u') { applyUndo(C); }
+  }
+  function takeBatch(p) {
+    if ((MP.seen[p.from] || 0) >= p.n) return;
+    MP.seen[p.from] = p.n;
+    p.ops.forEach(op => { MP.log.push([p.from, p.n, op]); applyOp(p.from, op); });
+  }
+  function mpOp(op) { if (!MP.on) return; MP.q.push(op); if (!MP.ft) MP.ft = setTimeout(mpFlush, 60); }
+  function mpFlush() {
+    MP.ft = null; if (!MP.on || !MP.ch || !MP.q.length) return;
+    const ops = MP.q, n = ++MP.n; MP.q = [];
+    ops.forEach(op => MP.log.push([MP.id, n, op])); MP.seen[MP.id] = n;
+    MP.ch.send({type: 'broadcast', event: 'ops', payload: {from: MP.id, n, ops}});
+  }
+  function sendState(to) {
+    const L = MP.log, per = 1000, parts = Math.max(1, Math.ceil(L.length / per));
+    for (let i = 0; i < parts; i++) MP.ch.send({type: 'broadcast', event: 'state', payload: {to, set: MP.set, i, parts, log: L.slice(i * per, (i + 1) * per)}});
+  }
+  function buildTogetherTray(set) {
+    const rec = RECIPES.find(r => r.id === 'sugar') || RECIPES.find(r => r.method === 'cutout');
+    resetWorld(); S = newSession(rec, false); S.method = 'cutout'; S.together = true; S.phase = 'done';
+    $('title').classList.add('hidden'); $('together').classList.add('hidden'); $('results').classList.add('hidden'); $('btnBackRes').classList.add('hidden');
+    $('hud').classList.remove('hidden'); $('recipeCard').classList.add('hidden');
+    R.tray.visible = true;
+    const d = {color: new THREE.Color('#f1dcb2'), bump: TX.lumps(.07, 1), marble: null};
+    const shapes = (CUT_SETS[set] || CUT_SETS.Classic).map(x => x[0]);
+    for (let i = 0; i < 12; i++) {
+      const it = SIM.makeCutout(shapes[i % shapes.length], 6, d, false);
+      it.maxTi = 172; it.B = 0.35; it.spreadMax = 0; it.puff = 0.06;
+      const [x, z] = SLOTS12[i]; it.mesh.position.set(x, 0, z); it.mesh.rotation.y = 0;
+      R.trayItems.add(it.mesh); S.items.push(it); SIM.visual(it, null, false);
     }
+    MP.peers = {};
+    enterDeco();
   }
-  function beadR() { const D = S.deco; return D.tool === 'flood' ? 0.0055 : D.tip === 'fine' ? 0.001 : D.tip === 'thin' ? 0.0016 : 0.0028; }
-  function decoUp() { if (S && S.deco) { S.deco.down = false; S.deco.stroke = null; } }
-  function decoUndo() {
-    const D = S.deco, o = D.history.pop(); if (!o) return;
-    decoGroup().remove(o); const i = D.targets.indexOf(o); if (i >= 0) D.targets.splice(i, 1);
-    renderActions();
+  async function mpConnect(code, host, set) {
+    let sb; try { sb = await loadSB(); } catch (e) { toast('Could not connect'); if (host) MP.on = false; return; }
+    Object.assign(MP, {on: true, host, code, set: set || 'Classic', log: [], seen: {}, q: [], n: 0, count: 1, synced: host, parts: null, pending: []});
+    const ch = MP.ch = sb.channel('bakehouse-deco-' + code, {config: {broadcast: {self: false}, presence: {key: MP.id}}});
+    ch.on('broadcast', {event: 'ops'}, ({payload}) => { if (!MP.synced) MP.pending.push(payload); else takeBatch(payload); });
+    ch.on('broadcast', {event: 'hello'}, ({payload}) => { if (MP.host && MP.synced) { mpFlush(); sendState(payload.from); } });
+    ch.on('broadcast', {event: 'state'}, ({payload: p}) => {
+      if (MP.synced || p.to !== MP.id) return;
+      if (!MP.parts) MP.parts = new Array(p.parts);
+      MP.parts[p.i] = p.log; MP.set = p.set;
+      if (MP.parts.filter(Boolean).length < p.parts) return;
+      clearTimeout(MP.wait); buildTogetherTray(p.set);
+      MP.parts.flat().forEach(([from, n, op]) => { MP.log.push([from, n, op]); MP.seen[from] = Math.max(MP.seen[from] || 0, n); applyOp(from, op); });
+      Object.values(MP.peers).forEach(c => c.stroke = null);
+      MP.synced = true; MP.parts = null;
+      MP.pending.forEach(takeBatch); MP.pending = [];
+      renderActions();
+    });
+    ch.on('presence', {event: 'sync'}, () => { MP.count = Math.max(1, Object.keys(ch.presenceState()).length); if (S && S.together && S.phase === 'decorate') renderActions(); });
+    ch.subscribe(st => {
+      if (st === 'SUBSCRIBED') {
+        ch.track({at: Date.now()});
+        if (!host) { ch.send({type: 'broadcast', event: 'hello', payload: {from: MP.id}});
+          MP.wait = setTimeout(() => { if (!MP.synced) { toast('Room not found'); mpLeave(); } }, 8000); }
+      } else if ((st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') && !MP.synced) { toast('Could not connect'); mpLeave(); }
+    });
   }
+  function mpLeave() {
+    clearTimeout(MP.wait); if (MP.ft) { clearTimeout(MP.ft); MP.ft = null; }
+    if (MP.ch && sbClient) sbClient.removeChannel(MP.ch);
+    MP.ch = null; MP.on = false; MP.synced = false; MP.peers = {};
+  }
+  const CODE_CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  let togSet = 'Classic';
+  function buildTogether() {
+    const row = $('togSets'); row.innerHTML = '';
+    Object.keys(CUT_SETS).forEach(k => { const b = document.createElement('button'); b.className = 'chip' + (togSet === k ? ' on' : ''); b.textContent = k;
+      b.onclick = () => { togSet = k; SFX.click(); buildTogether(); }; row.appendChild(b); });
+  }
+  $('btnTogether').onclick = () => { SFX.click(); $('title').classList.add('hidden'); $('together').classList.remove('hidden'); buildTogether(); };
+  $('togBack').onclick = () => { SFX.click(); $('together').classList.add('hidden'); $('title').classList.remove('hidden'); };
+  $('togMake').onclick = () => {
+    SFX.click(); let code = ''; for (let i = 0; i < 4; i++) code += CODE_CH[(Math.random() * CODE_CH.length) | 0];
+    MP.code = code; MP.on = true; buildTogetherTray(togSet); mpConnect(code, true, togSet);
+  };
+  $('togJoin').onclick = () => {
+    const code = $('togCode').value.trim().toUpperCase(); if (code.length !== 4) { toast('Type the 4-letter code'); return; }
+    SFX.click(); MP.code = code; toast('Joining ' + code); mpConnect(code, false);
+  };
+  $('togCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('togJoin').click(); });
+
   function decoDone() {
     const D = S.deco;
     S.decorated = S.decorated || D.history.length > 0;
@@ -2458,7 +2610,7 @@
       const a = document.createElement('a'); a.download = dishName().replace(/\s+/g, '-').toLowerCase() + '.png'; a.href = renderer.domElement.toDataURL('image/png'); a.click();
       $('results').classList.remove('hidden'); $('hud').classList.remove('hidden'); });
   };
-  function toMenu() {
+  function toMenu() { if (MP.on) mpLeave();
     SFX.boil(0);
     SFX.sizzle(0); SFX.mixer(false); SFX.pourStop(); SFX.rolling(false); if (R.ghost) R.ghost.visible = false;
     S = null; $('hud').classList.add('hidden'); $('results').classList.add('hidden'); $('btnBackRes').classList.add('hidden'); $('decorate').classList.add('hidden');
@@ -2772,6 +2924,6 @@
   $('loading').classList.add('hidden');
   goView('title', true);
   loop();
-  window.__bake = {get camBusy() { return !!camAnim; }, get S() { return S; }, start, K, SIM, toShape, toBake, finish, scoopOne, loadOven, unloadOven, ovenDoor, addIng, stroke, setTool, pickMethod, pourPancake, flipCake, plateCake, serveStack, cutAt, rollTick, toLoafPan, kneadTick, goView, updatePanFill, renderAll,
+  window.__bake = {get camBusy() { return !!camAnim; }, get S() { return S; }, get camera() { return camera; }, start, K, SIM, toShape, toBake, finish, scoopOne, loadOven, unloadOven, ovenDoor, addIng, stroke, setTool, pickMethod, pourPancake, flipCake, plateCake, serveStack, cutAt, rollTick, toLoafPan, kneadTick, goView, updatePanFill, renderAll,
     setSpeed: s => speed = s, tick: (sec) => { const st = speed; speed = 1; for (let i = 0; i < sec * 20; i++) { const gmin = 0.05 / 60; if (S.method === 'meal') mealTick(gmin); else if (S.method === 'griddle') stoveTick(gmin); else ovenTick(gmin); if (S.loafStage === 'proof' && S.phase === 'shape') proofTick(gmin); } speed = st; }};
 })();
